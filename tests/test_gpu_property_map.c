@@ -62,7 +62,16 @@ int main(void) {
     assert(strcmp(parsed.target_name, "AMD Radeon RX 7700 XT") == 0);
     assert(parse_gpu_map("8086", "7d55", "1002", "AMD Radeon RX 7700 XT", "7480", &parsed) == 1);
     assert(parsed.target_device_id == 0x7480);
-    assert(parse_gpu_map("10de", "2684", "1002", "AMD Radeon RX 7700 XT", "7480", &parsed) == 0);
+    /* NVIDIA sources are accepted (experimental); targets stay AMD/Intel. */
+    assert(parse_gpu_map("10de", "2204", "1002", "AMD Radeon RX 7700 XT", "7480", &parsed) == 1);
+    assert(parsed.source_vendor_id == 0x10de && parsed.source_device_id == 0x2204);
+    VkPhysicalDeviceProperties nvidia = sample(
+        0x10de, 0x2204, VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU, "NVIDIA GeForce RTX 3090");
+    assert(apply_gpu_map(&nvidia, &parsed) == 1);
+    assert(nvidia.vendorID == 0x1002 && nvidia.deviceID == 0x7480);
+    assert(nvidia.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU);
+    assert(strcmp(nvidia.deviceName, "AMD Radeon RX 7700 XT") == 0);
+    assert(parse_gpu_map("1234", "0001", "1002", "AMD Radeon RX 7700 XT", "7480", &parsed) == 0);
     assert(parse_gpu_map("8086", "oops", "1002", "AMD Radeon RX 7700 XT", "7480", &parsed) == 0);
     assert(parse_gpu_map("8086", "7d55", "10de", "NVIDIA", "2684", &parsed) == 0);
     assert(parse_gpu_map("8086", "7d55", "1002", "", "7480", &parsed) == 0);

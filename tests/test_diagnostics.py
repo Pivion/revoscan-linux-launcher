@@ -53,5 +53,31 @@ class EntrypointDiagnosticsTests(unittest.TestCase):
         self.assertIn("wine-test", output.getvalue())
 
 
+class VulkanCheckTests(unittest.TestCase):
+    def test_vulkan_check_maps_an_nvidia_only_host(self):
+        from types import SimpleNamespace
+
+        from revoscan_launcher.gpu import GpuAdapter
+
+        nvidia = GpuAdapter.from_pci("0x10de", "0x2204", "NVIDIA GeForce RTX 3090")
+        summary = SimpleNamespace(
+            returncode=0,
+            stdout="vendorID = 0x8086\ndeviceID = 0xe202\ndeviceName = Intel(R) Arc(TM) B580 Graphics\n",
+        )
+        output = StringIO()
+        with patch("shutil.which", return_value="/usr/bin/vulkaninfo"), patch(
+            "revoscan_launcher.gpu.detect_adapters", return_value=[nvidia]
+        ), patch("revoscan_launcher.entrypoint.subprocess.run", return_value=summary) as ran, patch.dict(
+            os.environ, {}, clear=False
+        ):
+            os.environ.pop("APPDIR", None)
+            result = run(argv=["--vulkan-check"], stdout=output)
+        self.assertEqual(result, 0)
+        self.assertNotIn("No AMD or Intel adapter", output.getvalue())
+        self.assertIn("10de:2204", output.getvalue())
+        self.assertEqual(ran.call_args.kwargs["env"]["REVOSCAN_MAP_SOURCE_VENDOR"], "10de")
+        self.assertIn("Mapping applied", output.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

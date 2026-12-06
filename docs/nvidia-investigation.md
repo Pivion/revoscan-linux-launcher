@@ -112,8 +112,18 @@ TriMeshDisplay.cpp:297                      Normal mode indices for 40286 triang
 ## Plan
 
 1. ✅ *Done 2026-12-06, succeeded (Experiment 1 above).* **Quick experiment (no repo changes):** build a throwaway copy of the layer that accepts an NVIDIA source, launch Revo Scan once by hand with the mapping environment and the Wine Vulkan renderer, enable GPU acceleration, and complete one real scan through fusion. Record the log evidence here.
-2. **Only if step 1 works:** implement NVIDIA as a mapping source properly (TDD: Python + C tests; GUI, `gpu.py`, `entrypoint.py`, `gpu_map_config.c`), keep it experimental and opt-in, and update user docs.
+2. ✅ *Implemented; live verification from source pending (see Implementation below).* **Only if step 1 works:** implement NVIDIA as a mapping source properly (TDD: Python + C tests; GUI, `gpu.py`, `entrypoint.py`, `gpu_map_config.c`), keep it experimental and opt-in, and update user docs.
 3. If step 1 fails: record how it fails and stop; CPU acceleration remains the supported path on NVIDIA.
+
+## Implementation
+
+NVIDIA is an experimental, opt-in mapping source. Nothing changes for users who leave *Report GPU as* unticked, and targets are still limited to the built-in AMD/Intel profiles.
+
+- `gpu.py`: `MAPPABLE_SOURCE_VENDORS` (`amd`, `intel`, `nvidia`) and `EXPERIMENTAL_SOURCE_VENDORS` (`nvidia`) replace four copies of a hard-coded AMD/Intel set; `build_mapping_environment` accepts NVIDIA sources.
+- `gui.py`: the *Report GPU as* list unlocks for NVIDIA adapters; the mapping status reads "Ready. Experimental on NVIDIA GPUs: tested with marker-based laser scans only."
+- `entrypoint.py`: `--vulkan-check` auto-selects an NVIDIA adapter when it is the only mappable GPU.
+- Vulkan layer: `REVOSCAN_GPU_IS_SOURCE_VENDOR()` in `gpu_property_map.h` accepts `0x10de` in both `parse_gpu_map` and `apply_gpu_map`.
+- Tests (written first and observed failing): NVIDIA source mapping and unknown-vendor rejection (Python and C), GUI control state for NVIDIA/AMD/unknown adapters, and `--vulkan-check` on an NVIDIA-only host. Python suite 58 → 64 tests; all pass, as does the C suite.
 
 ## Development environment
 

@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.1.3 — 2026-11-06
+## Unreleased
+
+Launcher
+
+- NVIDIA graphics cards can now use *Report GPU as* (experimental). Under Wine, Revo Scan's NVIDIA (CUDA) acceleration is unavailable and its Vulkan path accepts only AMD cards; reporting the NVIDIA card as AMD enables GPU acceleration. Tested on a GeForce RTX 3090 with Revo Scan 6.4.5: marker-based laser scanning, GPU fusion and meshing worked. Foreground segmentation and other scan modes are untested. The window marks NVIDIA mapping as experimental.
+- `--vulkan-check` now also picks an NVIDIA adapter when it is the only mappable GPU.
+
+Vulkan layer
+
+- Accepts NVIDIA (`0x10de`) as a source adapter. Target identities are unchanged (AMD/Intel profiles only).
 
 Launcher
 

@@ -12,6 +12,12 @@ VENDOR_NAMES = {
     0x10DE: "nvidia",
 }
 
+# Physical adapters whose identity the Vulkan layer may rewrite. NVIDIA is
+# experimental: Revo Scan's NVIDIA path needs CUDA, which Wine does not bridge,
+# so mapping routes an NVIDIA card through Revo Scan's Vulkan/DirectML path.
+MAPPABLE_SOURCE_VENDORS = frozenset({"amd", "intel", "nvidia"})
+EXPERIMENTAL_SOURCE_VENDORS = frozenset({"nvidia"})
+
 
 @dataclass(frozen=True)
 class GpuAdapter:
@@ -107,8 +113,8 @@ def build_mapping_environment(
     """Return opt-in Vulkan layer settings; empty mapping means no spoofing."""
     if target is None:
         return {}
-    if source.vendor not in {"amd", "intel"}:
-        raise ValueError("Only AMD and Intel source adapters have mapping profiles.")
+    if source.vendor not in MAPPABLE_SOURCE_VENDORS:
+        raise ValueError("Only AMD, Intel and NVIDIA source adapters have mapping profiles.")
     if target.key not in AMD_TARGETS or target != AMD_TARGETS[target.key]:
         raise ValueError("Target must be one of the built-in mapping profiles.")
     return {

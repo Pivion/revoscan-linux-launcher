@@ -63,7 +63,12 @@ def check_vulkan_identity(
             file=output,
         )
         return 2
-    from revoscan_launcher.gpu import AMD_TARGETS, build_mapping_environment, detect_adapters
+    from revoscan_launcher.gpu import (
+        AMD_TARGETS,
+        MAPPABLE_SOURCE_VENDORS,
+        build_mapping_environment,
+        detect_adapters,
+    )
 
     if source is None:
         try:
@@ -71,9 +76,9 @@ def check_vulkan_identity(
         except Exception as exc:  # pragma: no cover - defensive
             print(f"GPU detection failed: {exc}", file=output)
             return 1
-        source = next((a for a in adapters if a.vendor in {"amd", "intel"}), None)
+        source = next((a for a in adapters if a.vendor in MAPPABLE_SOURCE_VENDORS), None)
         if source is None:
-            print("No AMD or Intel adapter detected; nothing to map.", file=output)
+            print("No AMD, Intel or NVIDIA adapter detected; nothing to map.", file=output)
             return 0
     if target is None:
         target = AMD_TARGETS["intel-b580"]

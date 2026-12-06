@@ -2,6 +2,7 @@ import unittest
 
 from revoscan_launcher.gpu import (
     AMD_TARGETS,
+    MAPPABLE_SOURCE_VENDORS,
     GpuAdapter,
     GpuTarget,
     build_mapping_environment,
@@ -43,8 +44,21 @@ class GpuMappingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_mapping_environment(source, GpuTarget("fake", "Fake GPU", 0x10DE, 0x1234))
 
+    def test_nvidia_source_maps_to_a_built_in_target(self):
+        source = GpuAdapter.from_pci("0x10de", "0x2204", "NVIDIA GeForce RTX 3090")
+        target = AMD_TARGETS["rx-7700-xt"]
+        env = build_mapping_environment(source, target)
+        self.assertEqual(env["REVOSCAN_MAP_SOURCE_VENDOR"], "10de")
+        self.assertEqual(env["REVOSCAN_MAP_SOURCE_DEVICE"], "2204")
+        self.assertEqual(env["REVOSCAN_MAP_TARGET_VENDOR"], "1002")
+        self.assertEqual(env["REVOSCAN_MAP_TARGET_DEVICE"], "7480")
+
+    def test_mappable_source_vendors(self):
+        self.assertEqual(MAPPABLE_SOURCE_VENDORS, frozenset({"amd", "intel", "nvidia"}))
+
     def test_mapping_rejects_unknown_source_vendors(self):
-        source = GpuAdapter.from_pci("0x10de", "0x2684", "NVIDIA")
+        source = GpuAdapter.from_pci("0x1234", "0x0001", "Unknown GPU")
+        self.assertEqual(source.vendor, "unknown")
         with self.assertRaises(ValueError):
             build_mapping_environment(source, AMD_TARGETS["rx-7700-xt"])
 

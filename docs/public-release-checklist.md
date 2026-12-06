@@ -7,7 +7,7 @@
 - [ ] EULA and activation remain user-controlled.
 - [ ] GPU identity mapping is opt-in, reversible, and defaults to disabled.
 - [ ] UI separates actual adapter/driver from spoofed AMD target and warns that identity spoofing adds no capabilities.
-- [ ] AMD, Intel, and no-spoof choices are validated; Intel only called tested after physical Intel hardware coverage.
+- [ ] AMD, Intel, NVIDIA, and no-spoof choices are validated; Intel only called tested after physical Intel hardware coverage; NVIDIA claims limited to the scan modes recorded in `docs/nvidia-investigation.md`.
 - [ ] License and source notices for every bundled dependency are included.
 - [ ] AppImage built on the oldest pinned target and smoke-tested on all advertised families.
 - [ ] Real GPU and POP 4 scan/fusion/export tested; otherwise mark those features unverified.
