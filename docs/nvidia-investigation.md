@@ -1,6 +1,6 @@
 # NVIDIA GPU acceleration investigation
 
-Branch: `fix/nvidia-gpu`. Status: **in progress**. This is a working log; newest entries go at the bottom of each section.
+Branch: `fix/nvidia-gpu`. Status: **implemented and verified on one NVIDIA host; experimental**. This is a working log; newest entries go at the bottom of each section.
 
 ## Problem
 
@@ -112,7 +112,7 @@ TriMeshDisplay.cpp:297                      Normal mode indices for 40286 triang
 ## Plan
 
 1. ✅ *Done 2026-12-06, succeeded (Experiment 1 above).* **Quick experiment (no repo changes):** build a throwaway copy of the layer that accepts an NVIDIA source, launch Revo Scan once by hand with the mapping environment and the Wine Vulkan renderer, enable GPU acceleration, and complete one real scan through fusion. Record the log evidence here.
-2. ✅ *Implemented; live verification from source pending (see Implementation below).* **Only if step 1 works:** implement NVIDIA as a mapping source properly (TDD: Python + C tests; GUI, `gpu.py`, `entrypoint.py`, `gpu_map_config.c`), keep it experimental and opt-in, and update user docs.
+2. ✅ *Implemented and verified live from source (see Implementation and Live verification below).* **Only if step 1 works:** implement NVIDIA as a mapping source properly (TDD: Python + C tests; GUI, `gpu.py`, `entrypoint.py`, `gpu_map_config.c`), keep it experimental and opt-in, and update user docs.
 3. If step 1 fails: record how it fails and stop; CPU acceleration remains the supported path on NVIDIA.
 
 ## Implementation
@@ -124,6 +124,31 @@ NVIDIA is an experimental, opt-in mapping source. Nothing changes for users who 
 - `entrypoint.py`: `--vulkan-check` auto-selects an NVIDIA adapter when it is the only mappable GPU.
 - Vulkan layer: `REVOSCAN_GPU_IS_SOURCE_VENDOR()` in `gpu_property_map.h` accepts `0x10de` in both `parse_gpu_map` and `apply_gpu_map`.
 - Tests (written first and observed failing): NVIDIA source mapping and unknown-vendor rejection (Python and C), GUI control state for NVIDIA/AMD/unknown adapters, and `--vulkan-check` on an NVIDIA-only host. Python suite 58 → 64 tests; all pass, as does the C suite.
+
+### Live verification from source (2026-12-06)
+
+Launcher run from the branch (`PYTHONPATH=src APPDIR=<unpacked 0.1.3 runtime> python3 -m revoscan_launcher`) with the layer rebuilt from committed source by `scripts/build-layer.sh`:
+
+- `--vulkan-check` auto-selected the NVIDIA adapter (`10de:2204`) and reported "Mapping applied".
+- Committed layer source maps `10de:2204 → 1002:7480`; its log line now omits "(deviceID preserved)" when a target device ID is set, and keeps it when none is.
+- Launched from the GUI with *Report GPU as* → AMD Radeon RX 7700 XT: the launcher wrote `HKCU\Software\Wine\Direct3D\renderer=vulkan`, and Revo Scan logged `Vulkan device index=0, name=AMD Radeon RX 7700 XT, amdDiscrete=yes`, `selected Vulkan device … AMD Radeon RX 7700 XT`, `hasDiscreteGpu … vram=26027753472` and `Foregroundsegmentation init success`.
+- Launcher window (user-confirmed): *Report GPU as* unlocks for the NVIDIA adapter; with AMD Radeon RX 7700 XT selected the status reads "Ready. Experimental on NVIDIA GPUs: tested with marker-based laser scans only."; *Test* reports `vendorID = 0x1002` and "Mapping applied"; in Revo Scan, *Options → Performance* offers GPU acceleration on the RX 7700 XT.
+- Revo Scan's built-in performance check (observed with `nvtop`/`htop`): in CPU mode all CPU cores sit at 100%; in GPU mode the Revo Scan process uses about 25% of the RTX 3090 in `nvtop`, so the GPU does real compute work rather than only passing the identity check.
+- Second marker-based laser scan with the **Dark** object preset (`scanObject: 4`) and adjusted distance limits: the first attempt felt sluggish, the distance meter did not respond, and Revo Scan logged `getDirtyPreview failed: Frontend error: frontend is not initialized` about 20 times a second for 9 s, then `enterRedoUndoMode … no new input frames` when stopped; nothing was captured. Restarting the scan worked: the same error appeared for about 4 s, then capture proceeded and completed. Post-processing then succeeded: `fusion success, point count: 107160`, isolation removal `107160 -> 101502 -> 97168`, meshing in 1,468 ms to 192,397 triangles.
+- Revo Scan exits with code 247 after a clean shutdown (`Plugin shutdown complete`, no crash reports); the teardown errors `ScanService::complete m_fusionFlow is nullptr` and `PartConnectDialog … Service is unregistered` also occur in unmapped sessions.
+
+## Known issues
+
+- **Slow live-preview start (Dark preset, GPU mode):** at scan start the live preview can take several seconds to initialise (`frontend is not initialized`), and a scan stopped during that window captures nothing. Waiting or restarting the scan works. The unmapped CPU-only sessions on this host used only the default object preset, so it is not yet known whether this is specific to the GPU path or to the Dark preset. With the default preset in GPU mode the error appeared once at scan start, with no effect.
+
+## Follow-ups (not in this branch)
+
+- **Preview-start comparison:** a few seconds of scanning with the Dark preset in CPU mode would show whether the slow preview start is GPU-specific.
+
+- **Default target:** the window and `--vulkan-check` default to the Intel Arc B580 profile. Revo Scan 6.4.5's Vulkan filter accepts AMD discrete GPUs only (`no AMD discrete Vulkan device after filter`), so the B580 target is unlikely to enable GPU acceleration on 6.4.5. Upstream documented B580 as a mapped identity under Wine but not as passing the filter on this version. Verify, then consider defaulting to an AMD profile.
+- **Renderer confirmation text:** `set_wine_gpu_override` reports the last line of `wine reg query` output; with the mapping environment active that line is the layer's stderr log rather than the registry value. The GUI ignores the return value, so it is cosmetic.
+- **Foreground segmentation on NVIDIA:** exercise a scan mode that enables it (`fg_segment=1`) to test DirectML over Wine's vkd3d.
+- **CUDA bridge:** running Revo Scan's native NVIDIA (CUDA) path would need an `nvcuda.dll` bridge such as the one Proton uses (nvidia-libs). It is independent of the build distro; Ubuntu 22.04 remains the baseline for glibc compatibility.
 
 ## Development environment
 
