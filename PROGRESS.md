@@ -58,6 +58,7 @@
 4. Add release automation, signed checksums, and a final public-payload audit; publish only after the matrix and legal checklist pass.
 
 ## Known issues and limitations
+- *Launch Revo Scan* freezes the window for several seconds before Revo Scan starts (pre-existing, not fixed). `launch_revoscan` runs `set_wine_gpu_override` (2 `wine reg` calls) or `clear_wine_gpu_override` (4 calls) synchronously on the Tk thread, and each `wine reg` call took about 5.1 s on a CachyOS/KDE test host: about 10 s with GPU mapping on and about 20 s without. Possible fix: prepare the launch on a worker thread (as *Test* does) and apply the registry changes in one `wine reg import`.
 - Fedora 44 container testing timed out during WineBoot; this is not a pass. openSUSE and Arch are untested.
 - The Debian 12 test had no Vulkan driver; it cannot validate GPU mapping or scanning.
 - Intel-to-AMD identity mapping is unverified on physical Intel hardware. A successful identity-filter check does not guarantee compute support.
