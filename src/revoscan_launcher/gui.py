@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import threading
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, font as tkfont, messagebox, ttk
 import webbrowser
 
 from .gpu import AMD_TARGETS, GpuAdapter, GpuTarget, detect_adapters
@@ -34,6 +34,23 @@ from .runtime import (
 )
 
 
+FONT = "Sans 10"
+WINDOW_WIDTH = 780
+SCREEN_MARGIN = 80  # Room for panels and window decorations.
+# Lines kept free under the GPU section for the Test report, so it fills
+# reserved space instead of pushing the sections below out of view.
+MAPPING_STATUS_LINES = 7
+
+
+def initial_height(required: int, screen: int, margin: int = SCREEN_MARGIN) -> int:
+    """Window height that fits the content, capped at the screen height."""
+    return min(required, screen - margin)
+
+
+def reserved_height(linespace: int, lines: int = MAPPING_STATUS_LINES) -> int:
+    return linespace * lines
+
+
 def desktop_opener_environment(base_env: dict[str, str] | None = None) -> dict[str, str]:
     """Keep AppImage/PyInstaller libraries from shadowing the host file manager."""
     env = dict(os.environ if base_env is None else base_env)
@@ -53,9 +70,8 @@ class Launcher:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
         self.root.title("Revo Scan on Linux")
-        self.root.geometry("780x720")
         self.root.minsize(700, 660)
-        self.root.option_add("*Font", "Sans 10")
+        self.root.option_add("*Font", FONT)
 
         self.appdir = Path(os.environ["APPDIR"]) if os.environ.get("APPDIR") else None
         self.data_home = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
@@ -76,6 +92,7 @@ class Launcher:
         # queries go through polkit and can prompt for a password, which must
         # never happen as a side effect of opening the launcher.
         self._refresh_install_state()
+        self._size_to_content()
 
     def _build_ui(self) -> None:
         outer = ttk.Frame(self.root, padding=18)
@@ -177,9 +194,18 @@ class Launcher:
             wraplength=700,
         ).pack(anchor="w", pady=(8, 0))
         self.mapping_status = tk.StringVar(value="")
-        ttk.Label(gpu_box, textvariable=self.mapping_status, foreground="#555555", wraplength=700).pack(
-            anchor="w", pady=(6, 0)
+        # Fixed-height area: a Test report fills it instead of growing the
+        # layout. The window is never resized after it is shown, because
+        # window managers differ in how they apply later resizes.
+        status_area = ttk.Frame(
+            gpu_box,
+            height=reserved_height(tkfont.Font(root=self.root, font=FONT).metrics("linespace")),
         )
+        status_area.pack(fill="x", pady=(6, 0))
+        status_area.pack_propagate(False)
+        ttk.Label(
+            status_area, textvariable=self.mapping_status, foreground="#555555", wraplength=700
+        ).pack(anchor="nw")
 
         run_box = ttk.LabelFrame(outer, text="4 · Revo Scan", padding=12)
         run_box.pack(fill="x", pady=(0, 12))
@@ -204,6 +230,12 @@ class Launcher:
             foreground="#555555",
             wraplength=720,
         ).pack(anchor="w", pady=(10, 0))
+
+    def _size_to_content(self) -> None:
+        """Size the window once, before it is shown, to fit its content."""
+        self.root.update_idletasks()
+        height = initial_height(self.root.winfo_reqheight(), self.root.winfo_screenheight())
+        self.root.geometry(f"{WINDOW_WIDTH}x{height}")
 
     def _runtime_appdir(self) -> Path | None:
         """AppImage dir when running from the AppImage, else the extracted
