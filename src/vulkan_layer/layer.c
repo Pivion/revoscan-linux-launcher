@@ -47,10 +47,11 @@ static void apply_mapping(VkPhysicalDeviceProperties *properties) {
     snprintf(original_name, sizeof(original_name), "%s", properties->deviceName);
     if (!apply_gpu_map(properties, &g_mapping)) return;
     fprintf(stderr,
-            "[revoscan-gpu-map] Vulkan identity %04x:%04x '%s' type=%d -> %04x:%04x '%s' type=%d (deviceID preserved)\n",
+            "[revoscan-gpu-map] Vulkan identity %04x:%04x '%s' type=%d -> %04x:%04x '%s' type=%d%s\n",
             original_vendor, original_device, original_name, (int)original_type,
             properties->vendorID, properties->deviceID, properties->deviceName,
-            (int)properties->deviceType);
+            (int)properties->deviceType,
+            properties->deviceID == original_device ? " (deviceID preserved)" : "");
 }
 
 static VKAPI_ATTR void VKAPI_CALL layer_get_properties(

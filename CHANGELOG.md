@@ -10,6 +10,7 @@ Launcher
 Vulkan layer
 
 - Accepts NVIDIA (`0x10de`) as a source adapter. Target identities are unchanged (AMD/Intel profiles only).
+- The mapping log line says "(deviceID preserved)" only when the device ID was actually kept; it previously printed it even when a target device ID replaced it.
 
 Launcher
 
