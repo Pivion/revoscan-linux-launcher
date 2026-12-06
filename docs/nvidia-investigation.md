@@ -137,6 +137,14 @@ Launcher run from the branch (`PYTHONPATH=src APPDIR=<unpacked 0.1.3 runtime> py
 - Second marker-based laser scan with the **Dark** object preset (`scanObject: 4`) and adjusted distance limits: the first attempt felt sluggish, the distance meter did not respond, and Revo Scan logged `getDirtyPreview failed: Frontend error: frontend is not initialized` about 20 times a second for 9 s, then `enterRedoUndoMode … no new input frames` when stopped; nothing was captured. Restarting the scan worked: the same error appeared for about 4 s, then capture proceeded and completed. Post-processing then succeeded: `fusion success, point count: 107160`, isolation removal `107160 -> 101502 -> 97168`, meshing in 1,468 ms to 192,397 triangles.
 - Revo Scan exits with code 247 after a clean shutdown (`Plugin shutdown complete`, no crash reports); the teardown errors `ScanService::complete m_fusionFlow is nullptr` and `PartConnectDialog … Service is unregistered` also occur in unmapped sessions.
 
+### AppImage build (2026-12-06)
+
+Built with `scripts/build-appimage.sh` (rootless podman 5 on CachyOS, `crun`) in the pinned Ubuntu 22.04 container: WineHQ Staging `11.0.0~jammy-1`, PyInstaller 6.22.3, layer compiled from this branch.
+
+- Public-payload audit passed on the AppDir and on the finished AppImage; the Xvfb GUI smoke test passed (expected timeout 124).
+- On the NVIDIA host: `--check-wine` → `wine-11.0 (Staging)`; `--vulkan-check` selects `10de:2204` and reports "Mapping applied" (the 0.1.3 release prints "No AMD or Intel adapter detected" here).
+- The script names the output from `pyproject.toml`, so it produced `RevoScan-Linux-Launcher-0.1.3-x86_64.AppImage`, the same name as the published 0.1.3 release with different contents. The local test build was renamed `RevoScan-Linux-Launcher-0.1.3+nvidia-x86_64.AppImage` (411,830,776 bytes; SHA-256 `8322214956b00fdc57dc02242d44724f5d7accc01685653448312f61ffb699e3`). The version number is left for the maintainer to set at release.
+
 ## Known issues
 
 - **Slow live-preview start (Dark preset, GPU mode):** at scan start the live preview can take several seconds to initialise (`frontend is not initialized`), and a scan stopped during that window captures nothing. Waiting or restarting the scan works. The unmapped CPU-only sessions on this host used only the default object preset, so it is not yet known whether this is specific to the GPU path or to the Dark preset. With the default preset in GPU mode the error appeared once at scan start, with no effect.
