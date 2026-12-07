@@ -174,6 +174,8 @@ class MappingStatusTests(unittest.TestCase):
     def test_missing_layer_is_reported_instead_of_claiming_mapping(self):
         with tempfile.TemporaryDirectory() as temp:
             launcher = Launcher.__new__(Launcher)
+            launcher.adapter_items = []
+            launcher.adapter_combo = FakeCombo(-1)
             launcher.mapping_enabled = FakeVar(True)
             launcher.mapping_status = FakeVar()
             with patch.object(Launcher, "_appdir_for_runtime", return_value=Path(temp)):
@@ -187,6 +189,8 @@ class MappingStatusTests(unittest.TestCase):
             (layer_dir / "VK_LAYER_REVOSCAN_LINUX_GPU_MAP.json").write_text("{}", encoding="utf-8")
             (layer_dir / "librevoscan_gpu_map.so").write_bytes(b"so")
             launcher = Launcher.__new__(Launcher)
+            launcher.adapter_items = []
+            launcher.adapter_combo = FakeCombo(-1)
             launcher.mapping_enabled = FakeVar(True)
             launcher.mapping_status = FakeVar()
             with patch.object(Launcher, "_appdir_for_runtime", return_value=Path(temp)):
@@ -233,6 +237,80 @@ class WindowSizeTests(unittest.TestCase):
         # Size only, no position: the window manager places the window, and
         # nothing resizes it after it is shown.
         self.assertEqual(launcher.root.geometries, ["780x905"])
+
+
+class FakeCombo:
+    def __init__(self, index=0, text=""):
+        self.index = index
+        self.text = text
+        self.state = None
+
+    def current(self):
+        return self.index
+
+    def get(self):
+        return self.text
+
+    def configure(self, **kwargs):
+        self.state = kwargs.get("state")
+
+
+def _mapping_launcher(adapter, layer_root):
+    from revoscan_launcher.gpu import AMD_TARGETS
+
+    launcher = Launcher.__new__(Launcher)
+    launcher.adapter_items = [adapter]
+    launcher.adapter_combo = FakeCombo(0)
+    launcher.mapping_enabled = FakeVar(True)
+    launcher.target_combo = FakeCombo(text=AMD_TARGETS["rx-7700-xt"].name)
+    launcher._target_by_name = {t.name: t for t in AMD_TARGETS.values()}
+    launcher.status = FakeVar()
+    launcher.mapping_status = FakeVar()
+    layer_dir = Path(layer_root) / "usr/share/vulkan/explicit_layer.d"
+    layer_dir.mkdir(parents=True)
+    (layer_dir / "VK_LAYER_REVOSCAN_LINUX_GPU_MAP.json").write_text("{}", encoding="utf-8")
+    (layer_dir / "librevoscan_gpu_map.so").write_bytes(b"so")
+    return launcher
+
+
+class MappingControlTests(unittest.TestCase):
+    def test_nvidia_adapter_unlocks_target_list_and_is_marked_experimental(self):
+        from revoscan_launcher.gpu import GpuAdapter
+
+        nvidia = GpuAdapter.from_pci("0x10de", "0x2204", "NVIDIA GeForce RTX 3090")
+        with tempfile.TemporaryDirectory() as temp:
+            launcher = _mapping_launcher(nvidia, temp)
+            with patch.object(Launcher, "_appdir_for_runtime", return_value=Path(temp)):
+                launcher._update_mapping_controls()
+                adapter, target = launcher._selected_gpu()
+        self.assertEqual(launcher.target_combo.state, "readonly")
+        self.assertIn("experimental", launcher.mapping_status.get().lower())
+        self.assertIs(adapter, nvidia)
+        self.assertEqual(target.key, "rx-7700-xt")
+
+    def test_amd_adapter_status_is_plain_ready(self):
+        from revoscan_launcher.gpu import GpuAdapter
+
+        amd = GpuAdapter.from_pci("0x1002", "0x1900", "Radeon 780M")
+        with tempfile.TemporaryDirectory() as temp:
+            launcher = _mapping_launcher(amd, temp)
+            with patch.object(Launcher, "_appdir_for_runtime", return_value=Path(temp)):
+                launcher._update_mapping_controls()
+        self.assertEqual(launcher.target_combo.state, "readonly")
+        self.assertEqual(launcher.mapping_status.get(), "Ready.")
+
+    def test_unknown_vendor_keeps_target_list_disabled(self):
+        from revoscan_launcher.gpu import GpuAdapter
+
+        other = GpuAdapter(0x1234, 0x0001, "Unknown GPU")
+        with tempfile.TemporaryDirectory() as temp:
+            launcher = _mapping_launcher(other, temp)
+            with patch.object(Launcher, "_appdir_for_runtime", return_value=Path(temp)):
+                launcher._update_mapping_controls()
+                _, target = launcher._selected_gpu()
+        self.assertEqual(launcher.target_combo.state, "disabled")
+        self.assertIsNone(target)
+        self.assertIn("NVIDIA", launcher.status.get())
 
 
 if __name__ == "__main__":

@@ -5,6 +5,13 @@
 Launcher
 
 - The *Test* report no longer pushes section 4 off the bottom of the window. The GPU section keeps room for the report, and the window opens at the height its content needs (it previously cut off the bottom on some displays). The window is never resized after it opens, so it does not jump on desktops that re-place resized windows.
+- NVIDIA graphics cards can now use *Report GPU as* (experimental). Under Wine, Revo Scan's NVIDIA (CUDA) acceleration is unavailable and its Vulkan path accepts only AMD cards; reporting the NVIDIA card as AMD enables GPU acceleration. Tested on a GeForce RTX 3090 with Revo Scan 6.4.5: marker-based laser scanning, GPU fusion and meshing worked. Foreground segmentation and other scan modes are untested. The window marks NVIDIA mapping as experimental. Known issue: with the Dark object preset the live preview can take a few seconds to start; wait, or restart the scan.
+- `--vulkan-check` now also picks an NVIDIA adapter when it is the only mappable GPU.
+
+Vulkan layer
+
+- Accepts NVIDIA (`0x10de`) as a source adapter. Target identities are unchanged (AMD/Intel profiles only).
+- The mapping log line says "(deviceID preserved)" only when the device ID was actually kept; it previously printed it even when a target device ID replaced it.
 
 ## 0.1.3 — 2026-11-06
 

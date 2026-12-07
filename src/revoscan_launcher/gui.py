@@ -12,7 +12,14 @@ import tkinter as tk
 from tkinter import filedialog, font as tkfont, messagebox, ttk
 import webbrowser
 
-from .gpu import AMD_TARGETS, GpuAdapter, GpuTarget, detect_adapters
+from .gpu import (
+    AMD_TARGETS,
+    EXPERIMENTAL_SOURCE_VENDORS,
+    MAPPABLE_SOURCE_VENDORS,
+    GpuAdapter,
+    GpuTarget,
+    detect_adapters,
+)
 from .installer import (
     SUPPORT_PAGE,
     download_official_installer,
@@ -261,10 +268,17 @@ class Launcher:
     def _appdir_for_runtime(self) -> Path:
         return self._runtime_appdir() or Path("/")
 
-    def _selected_gpu(self) -> tuple[GpuAdapter | None, GpuTarget | None]:
+    def _current_adapter(self) -> GpuAdapter | None:
         index = self.adapter_combo.current()
-        adapter = self.adapter_items[index] if 0 <= index < len(self.adapter_items) else None
-        if not self.mapping_enabled.get() or adapter is None or adapter.vendor not in {"amd", "intel"}:
+        return self.adapter_items[index] if 0 <= index < len(self.adapter_items) else None
+
+    def _selected_gpu(self) -> tuple[GpuAdapter | None, GpuTarget | None]:
+        adapter = self._current_adapter()
+        if (
+            not self.mapping_enabled.get()
+            or adapter is None
+            or adapter.vendor not in MAPPABLE_SOURCE_VENDORS
+        ):
             return adapter, None
         target = self._target_by_name.get(self.target_combo.get())
         return adapter, target
@@ -283,14 +297,13 @@ class Launcher:
         self._update_mapping_controls()
 
     def _update_mapping_controls(self) -> None:
-        index = self.adapter_combo.current()
-        adapter = self.adapter_items[index] if 0 <= index < len(self.adapter_items) else None
-        supported = adapter is not None and adapter.vendor in {"amd", "intel"}
+        adapter = self._current_adapter()
+        supported = adapter is not None and adapter.vendor in MAPPABLE_SOURCE_VENDORS
         enabled = self.mapping_enabled.get() and supported
         self.target_combo.configure(state="readonly" if enabled else "disabled")
         if self.mapping_enabled.get() and not supported:
             self.status.set(
-                "GPU mapping works with AMD and Intel GPUs."
+                "GPU mapping works with AMD, Intel and NVIDIA GPUs."
             )
         self._update_mapping_status()
 
@@ -304,7 +317,14 @@ class Launcher:
                 "GPU mapping isn't available in this build. Revo Scan will start without it."
             )
         else:
-            self.mapping_status.set("Ready.")
+            adapter = self._current_adapter()
+            if adapter is not None and adapter.vendor in EXPERIMENTAL_SOURCE_VENDORS:
+                self.mapping_status.set(
+                    f"Ready. Experimental on {adapter.vendor.upper()} GPUs: "
+                    "tested with marker-based laser scans only."
+                )
+            else:
+                self.mapping_status.set("Ready.")
 
     def verify_mapping(self) -> None:
         adapter, target = self._selected_gpu()

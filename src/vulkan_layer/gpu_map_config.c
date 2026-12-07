@@ -39,7 +39,7 @@ int parse_gpu_map(const char *source_vendor,
         !parse_hex_id(target_vendor, &target_vendor_id)) return 0;
     /* The target device ID is optional: when present it is spoofed as well. */
     if (target_device && *target_device && !parse_hex_id(target_device, &target_device_id)) return 0;
-    if (source_vendor_id != 0x1002u && source_vendor_id != 0x8086u) return 0;
+    if (!REVOSCAN_GPU_IS_SOURCE_VENDOR(source_vendor_id)) return 0;
     if (target_vendor_id != REVOSCAN_GPU_TARGET_VENDOR_AMD &&
         target_vendor_id != REVOSCAN_GPU_TARGET_VENDOR_INTEL) return 0;
     if (!target_name || !target_name[0]) return 0;

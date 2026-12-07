@@ -6,6 +6,13 @@
 
 #define REVOSCAN_GPU_TARGET_VENDOR_AMD 0x1002u
 #define REVOSCAN_GPU_TARGET_VENDOR_INTEL 0x8086u
+#define REVOSCAN_GPU_SOURCE_VENDOR_NVIDIA 0x10deu
+
+/* Physical adapters the layer may rewrite: AMD, Intel, and (experimental) NVIDIA. */
+#define REVOSCAN_GPU_IS_SOURCE_VENDOR(id) \
+    ((id) == REVOSCAN_GPU_TARGET_VENDOR_AMD || \
+     (id) == REVOSCAN_GPU_TARGET_VENDOR_INTEL || \
+     (id) == REVOSCAN_GPU_SOURCE_VENDOR_NVIDIA)
 
 typedef struct GpuMap {
     int enabled;

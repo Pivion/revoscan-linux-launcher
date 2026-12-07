@@ -7,7 +7,7 @@ int apply_gpu_map(VkPhysicalDeviceProperties *properties, const GpuMap *mapping)
     if (!properties || !mapping || !mapping->enabled) return 0;
     if (mapping->target_vendor_id != REVOSCAN_GPU_TARGET_VENDOR_AMD &&
         mapping->target_vendor_id != REVOSCAN_GPU_TARGET_VENDOR_INTEL) return 0;
-    if (mapping->source_vendor_id != 0x1002u && mapping->source_vendor_id != 0x8086u) return 0;
+    if (!REVOSCAN_GPU_IS_SOURCE_VENDOR(mapping->source_vendor_id)) return 0;
     if (properties->vendorID != mapping->source_vendor_id ||
         properties->deviceID != mapping->source_device_id) return 0;
     if (mapping->target_name[0] == '\0' ||

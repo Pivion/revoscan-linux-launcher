@@ -9,7 +9,7 @@ Not affiliated with, endorsed by, or supported by Revopoint.
 - Installs and starts Revo Scan from one window — Wine included.
 - Finds the current Windows installer on Revopoint's site and downloads it after you confirm, or uses an installer you already have.
 - Adds the firewall rule that lets Revo Scan see your scanner, with a button instead of a terminal command.
-- Optionally reports your graphics card to Revo Scan as a supported AMD card, if Revo Scan refuses to use the real one.
+- Optionally reports your graphics card (AMD, Intel, or experimentally NVIDIA) to Revo Scan as a supported AMD card, if Revo Scan refuses to use the real one.
 
 ## Before you start
 
@@ -32,6 +32,8 @@ Your Revo Scan installation and settings live in `~/.local/share/revoscan-linux-
 Open section 3, tick **Report GPU as**, choose the AMD card from the list, press **Test** to see what Revo Scan will be told, then launch.
 
 This changes only what the app is told about your GPU. It does not add memory, speed or features, and it can cause instability.
+
+**NVIDIA cards (experimental).** Under Wine, Revo Scan can't use NVIDIA's CUDA acceleration, so with an NVIDIA card *GPU acceleration* is greyed out ("no compatible graphics found"). Reporting the card as an AMD card lets Revo Scan use it through its Vulkan path instead. This has been tested on a GeForce RTX 3090 with marker-based laser scans, fusion and meshing; other scan modes, AI foreground segmentation and other cards are untested.
 
 ## If something goes wrong
 
