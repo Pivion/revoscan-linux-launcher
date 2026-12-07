@@ -31,22 +31,31 @@ from .network import (
     parse_subnets,
     scanner_subnets,
 )
+from .usb_runtime import (
+    install_mf_shim,
+    install_udev_rule,
+    remove_mf_shim,
+    start_usb_bridge,
+    usb_access_report,
+)
 from .runtime import (
     build_revoscan_environment,
-    clear_wine_gpu_override,
+    installed_version,
     installed_executable,
     mapping_layer_dir,
     sanitize_bluetooth,
     set_wine_gpu_override,
+    use_physical_gpu_identity,
 )
 
 
+WINDOW_TITLE = "RevoScan Linux Launcher"
 FONT = "Sans 10"
 WINDOW_WIDTH = 780
 SCREEN_MARGIN = 80  # Room for panels and window decorations.
 # Lines kept free under the GPU section for the Test report, so it fills
 # reserved space instead of pushing the sections below out of view.
-MAPPING_STATUS_LINES = 7
+MAPPING_STATUS_LINES = 3
 
 
 def initial_height(required: int, screen: int, margin: int = SCREEN_MARGIN) -> int:
@@ -56,6 +65,57 @@ def initial_height(required: int, screen: int, margin: int = SCREEN_MARGIN) -> i
 
 def reserved_height(linespace: int, lines: int = MAPPING_STATUS_LINES) -> int:
     return linespace * lines
+
+
+def summarize_mapping_report(text: str) -> str:
+    """Reduce a Test report to its verdict and the profile it tested.
+
+    The full report lists every Vulkan device; the verdict is its last line,
+    so it goes first where a short status area cannot clip it.
+    """
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if not lines:
+        return "No output."
+    if len(lines) == 1:
+        return lines[0]
+    profile = next((line for line in lines if line.startswith("Mapping profile:")), "")
+    summary = [lines[-1]]
+    if profile and profile != lines[-1]:
+        summary.append(profile)
+    return "\n".join(summary)
+
+
+def update_decision(installed: str | None, latest: str) -> str:
+    """Compare the installed version with the one Revopoint lists.
+
+    Returns "update", "current", or "unknown" when the installed version
+    cannot be read.
+    """
+    try:
+        have = tuple(int(part) for part in (installed or "").split("."))
+        listed = tuple(int(part) for part in latest.split("."))
+    except ValueError:
+        return "unknown"
+    if not have:
+        return "unknown"
+    width = max(len(have), len(listed))
+    have += (0,) * (width - len(have))
+    # A listing with fewer parts ("6.4.5") matches any build of that version.
+    if listed == have[: len(listed)]:
+        return "current"
+    listed += (0,) * (width - len(listed))
+    return "update" if listed > have else "current"
+
+
+def adapter_label(adapter: GpuAdapter) -> str:
+    """One-line name for the GPU list: vendor, model, PCI ID — each once."""
+    vendor = adapter.vendor.upper() if adapter.vendor in ("amd", "nvidia") else adapter.vendor.title()
+    name = adapter.name
+    if adapter.identity in name:  # sysfs gave no product name
+        name = "GPU"
+    if name.casefold().startswith(vendor.casefold()):
+        name = name[len(vendor):].strip() or "GPU"
+    return f"{vendor} {name} ({adapter.identity})"
 
 
 def desktop_opener_environment(base_env: dict[str, str] | None = None) -> dict[str, str]:
@@ -76,9 +136,12 @@ def desktop_opener_environment(base_env: dict[str, str] | None = None) -> dict[s
 class Launcher:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
-        self.root.title("Revo Scan on Linux")
+        self.root.title(WINDOW_TITLE)
         self.root.minsize(700, 660)
         self.root.option_add("*Font", FONT)
+        style = ttk.Style(self.root)
+        if "clam" in style.theme_names():
+            style.theme_use("clam")
 
         self.appdir = Path(os.environ["APPDIR"]) if os.environ.get("APPDIR") else None
         self.data_home = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
@@ -105,42 +168,69 @@ class Launcher:
         outer = ttk.Frame(self.root, padding=18)
         outer.pack(fill="both", expand=True)
 
-        ttk.Label(outer, text="Revo Scan 6 on Linux", font=("Sans", 18, "bold")).pack(anchor="w")
+        header = ttk.Frame(outer)
+        header.pack(fill="x")
+        ttk.Label(header, text=WINDOW_TITLE, font=("Sans", 18, "bold")).pack(side="left")
+        # Launch sits at the top: it is what a returning user came for. The
+        # scanner and GPU choices below apply to the next launch.
+        style = ttk.Style(self.root)
+        style.configure("Launch.TButton", font=("Sans", 11, "bold"), padding=(18, 8))
+        self.launch_button = ttk.Button(
+            header, text="Launch Revo Scan", style="Launch.TButton", command=self.launch_revoscan
+        )
+        self.launch_button.pack(side="right")
         ttk.Label(
             outer,
-            text="Unofficial launcher — not supported by Revopoint.",
+            text=(
+                "Unofficial launcher for Revo Scan 6 — not supported by Revopoint. "
+                "Revopoint software is not bundled."
+            ),
             foreground="#9a4b00",
             wraplength=720,
         ).pack(anchor="w", pady=(3, 14))
 
-        installer_box = ttk.LabelFrame(outer, text="1 · Installer", padding=12)
-        installer_box.pack(fill="x", pady=(0, 12))
-        row = ttk.Frame(installer_box)
+        self.installer_box = ttk.LabelFrame(outer, text="1 · Install", padding=12)
+        self.installer_box.pack(fill="x", pady=(0, 12))
+        # Once Revo Scan is installed the section collapses to this one row.
+        self.update_row = ttk.Frame(self.installer_box)
+        self.installed_text = tk.StringVar(value="")
+        ttk.Label(self.update_row, textvariable=self.installed_text).pack(side="left")
+        ttk.Button(self.update_row, text="Update from file…", command=self.update_from_file).pack(side="right")
+        ttk.Button(self.update_row, text="Check for update", command=self.find_latest).pack(
+            side="right", padx=8
+        )
+        self.install_body = ttk.Frame(self.installer_box)
+        row = ttk.Frame(self.install_body)
         row.pack(fill="x")
         ttk.Entry(row, textvariable=self.installer_path).pack(side="left", fill="x", expand=True)
         ttk.Button(row, text="Choose installer…", command=self.choose_installer).pack(side="left", padx=(8, 0))
-        buttons = ttk.Frame(installer_box)
+        buttons = ttk.Frame(self.install_body)
         buttons.pack(fill="x", pady=(8, 0))
         ttk.Button(buttons, text="Download latest from Revopoint", command=self.find_latest).pack(side="left")
         ttk.Button(buttons, text="Revopoint download page", command=lambda: webbrowser.open(SUPPORT_PAGE)).pack(side="left", padx=8)
+        self.install_button = ttk.Button(buttons, text="Install Revo Scan", command=self.run_installer)
+        self.install_button.pack(side="right")
         ttk.Label(
-            installer_box,
+            self.install_body,
             text="Downloads come from Revopoint and ask for your confirmation. You accept their terms.",
+            foreground="#555555",
             wraplength=700,
         ).pack(anchor="w", pady=(8, 0))
 
         scan_box = ttk.LabelFrame(outer, text="2 · Scanner", padding=12)
         scan_box.pack(fill="x", pady=(0, 12))
+        ttk.Label(scan_box, text="Wi-Fi", font=("Sans", 10, "bold")).pack(anchor="w")
         ttk.Label(
             scan_box,
             text=(
-                "Connect your spare Wi-Fi adapter to the scanner's access point in your desktop's "
-                "network settings, then allow it through the firewall."
+                "Connect your spare Wi-Fi adapter to the scanner in your desktop's network "
+                "settings, then allow it through the firewall."
             ),
+            foreground="#555555",
             wraplength=700,
-        ).pack(anchor="w")
+        ).pack(anchor="w", pady=(2, 0))
         firewall_row = ttk.Frame(scan_box)
-        firewall_row.pack(fill="x", pady=(8, 0))
+        firewall_row.pack(fill="x", pady=(6, 0))
         ttk.Label(firewall_row, text="Scanner network:").pack(side="left")
         self.scanner_subnet = tk.StringVar()
         ttk.Entry(firewall_row, textvariable=self.scanner_subnet, width=24).pack(side="left", padx=8)
@@ -151,20 +241,28 @@ class Launcher:
         ttk.Button(
             firewall_row, text="Check status", command=self.refresh_firewall_status
         ).pack(side="left", padx=8)
-        self.firewall_status = tk.StringVar(
-            value=(
-                "Click Check status to see whether the firewall lets the scanner through."
-            )
-        )
+        self.firewall_status = tk.StringVar(value="Not checked yet.")
         ttk.Label(scan_box, textvariable=self.firewall_status, wraplength=700).pack(
-            anchor="w", pady=(8, 0)
+            anchor="w", pady=(6, 0)
         )
 
-        gpu_box = ttk.LabelFrame(outer, text="3 · GPU (optional, experimental)", padding=12)
+        ttk.Separator(scan_box).pack(fill="x", pady=10)
+        ttk.Label(scan_box, text="USB cable (experimental)", font=("Sans", 10, "bold")).pack(anchor="w")
+        usb_row = ttk.Frame(scan_box)
+        usb_row.pack(fill="x", pady=(6, 0))
+        self.usb_enabled = tk.BooleanVar(value=False)
+        ttk.Checkbutton(usb_row, text="Connect by USB", variable=self.usb_enabled).pack(side="left")
+        self.usb_button = ttk.Button(usb_row, text="Allow USB access", command=self.allow_usb)
+        self.usb_button.pack(side="left", padx=(16, 8))
+        ttk.Button(usb_row, text="Check USB", command=self.refresh_usb_status).pack(side="left")
+        self.usb_status = tk.StringVar(value="Not checked yet. Tested with a POP 4 only.")
+        ttk.Label(scan_box, textvariable=self.usb_status, wraplength=700).pack(anchor="w", pady=(6, 0))
+
+        gpu_box = ttk.LabelFrame(outer, text="3 · GPU (optional)", padding=12)
         gpu_box.pack(fill="x", pady=(0, 12))
         adapter_row = ttk.Frame(gpu_box)
         adapter_row.pack(fill="x")
-        ttk.Label(adapter_row, text="Detected GPU:").pack(side="left")
+        ttk.Label(adapter_row, text="Your GPU:").pack(side="left")
         self.adapter_combo = ttk.Combobox(adapter_row, state="readonly", width=56)
         self.adapter_combo.pack(side="left", fill="x", expand=True, padx=8)
         self.adapter_combo.bind("<<ComboboxSelected>>", lambda _event: self._update_mapping_controls())
@@ -194,10 +292,10 @@ class Launcher:
         ttk.Label(
             gpu_box,
             text=(
-                "Changes what Revo Scan sees, not what your GPU can do. "
-                "Use it only if Revo Scan won't use your GPU."
+                "Only if Revo Scan won't use your GPU. This changes what Revo Scan is told, "
+                "not what your GPU can do."
             ),
-            foreground="#9a4b00",
+            foreground="#555555",
             wraplength=700,
         ).pack(anchor="w", pady=(8, 0))
         self.mapping_status = tk.StringVar(value="")
@@ -210,33 +308,16 @@ class Launcher:
         )
         status_area.pack(fill="x", pady=(6, 0))
         status_area.pack_propagate(False)
-        ttk.Label(
-            status_area, textvariable=self.mapping_status, foreground="#555555", wraplength=700
-        ).pack(anchor="nw")
+        ttk.Label(status_area, textvariable=self.mapping_status, wraplength=700).pack(anchor="nw")
 
-        run_box = ttk.LabelFrame(outer, text="4 · Revo Scan", padding=12)
+        run_box = ttk.LabelFrame(outer, text="4 · Data folder", padding=12)
         run_box.pack(fill="x", pady=(0, 12))
         run_row = ttk.Frame(run_box)
         run_row.pack(fill="x")
-        self.install_button = ttk.Button(run_row, text="Install Revo Scan", command=self.run_installer)
-        self.install_button.pack(side="left")
-        self.launch_button = ttk.Button(run_row, text="Launch Revo Scan", command=self.launch_revoscan)
-        self.launch_button.pack(side="left", padx=8)
-        ttk.Button(run_row, text="Open data folder", command=self.open_prefix).pack(side="left")
-        ttk.Label(
-            run_box,
-            text=f"Data folder: {self.prefix}",
-            wraplength=700,
-        ).pack(anchor="w", pady=(8, 0))
+        ttk.Button(run_row, text="Open data folder", command=self.open_prefix).pack(side="right")
+        ttk.Label(run_row, text=str(self.prefix), foreground="#555555").pack(side="left")
 
-        ttk.Separator(outer).pack(fill="x", pady=(4, 8))
-        ttk.Label(outer, textvariable=self.status, wraplength=720).pack(anchor="w")
-        ttk.Label(
-            outer,
-            text="Revopoint software is not bundled. Scan quality and Linux support are still being tested.",
-            foreground="#555555",
-            wraplength=720,
-        ).pack(anchor="w", pady=(10, 0))
+        ttk.Label(outer, textvariable=self.status, wraplength=720).pack(anchor="w", pady=(2, 0))
 
     def _size_to_content(self) -> None:
         """Size the window once, before it is shown, to fit its content."""
@@ -285,14 +366,14 @@ class Launcher:
 
     def refresh_adapters(self) -> None:
         self.adapter_items = detect_adapters()
-        labels = [f"{a.vendor.upper()} · {a.name} · {a.identity}" for a in self.adapter_items]
+        labels = [adapter_label(a) for a in self.adapter_items]
         self.adapter_combo["values"] = labels
         if labels:
             if self.adapter_combo.current() < 0:
                 self.adapter_combo.current(0)
             self.status.set(f"Found {len(labels)} GPU(s).")
         else:
-            self.adapter_combo.set("No AMD/Intel/NVIDIA DRM adapter found")
+            self.adapter_combo.set("No AMD, Intel or NVIDIA GPU found")
             self.status.set("No GPU found. Check your graphics driver, then refresh.")
         self._update_mapping_controls()
 
@@ -309,7 +390,7 @@ class Launcher:
 
     def _update_mapping_status(self) -> None:
         if not self.mapping_enabled.get():
-            self.mapping_status.set("")
+            self.mapping_status.set("Off. Revo Scan sees your real GPU.")
             return
         layer_dir = mapping_layer_dir(self._appdir_for_runtime())
         if layer_dir is None:
@@ -345,7 +426,7 @@ class Launcher:
             text = buffer.getvalue().strip()
         except Exception as exc:  # pragma: no cover - defensive
             text = f"Mapping check failed: {exc}"
-        self.root.after(0, lambda: self.mapping_status.set(text[-700:] or "No output."))
+        self.root.after(0, lambda: self.mapping_status.set(summarize_mapping_report(text)))
 
     def _detected_scanner_subnets(self) -> list[str]:
         try:
@@ -410,6 +491,47 @@ class Launcher:
         self.firewall_button.configure(state="normal")
         self.firewall_status.set(" ".join(messages))
 
+    def refresh_usb_status(self) -> None:
+        self.usb_status.set(usb_access_report().describe())
+
+    def allow_usb(self) -> None:
+        if not messagebox.askokcancel(
+            "Allow USB access",
+            "This installs a system rule (udev) that lets you, the logged-in user, open the "
+            "control interface of Revopoint USB scanners. It asks for an administrator password.",
+            parent=self.root,
+        ):
+            return
+        self.usb_button.configure(state="disabled")
+        self.usb_status.set("Waiting for the administrator prompt…")
+        threading.Thread(target=self._allow_usb_worker, daemon=True).start()
+
+    def _allow_usb_worker(self) -> None:
+        try:
+            _, message = install_udev_rule()
+        except Exception as exc:  # pragma: no cover - defensive
+            message = f"USB access rule not installed: {exc}"
+        self.root.after(0, lambda: self._allow_usb_done(message))
+
+    def _allow_usb_done(self, message: str) -> None:
+        self.usb_button.configure(state="normal")
+        self.usb_status.set(message)
+
+    def _apply_usb(self, env: dict[str, str]) -> None:
+        """Set up or remove the USB scanner path for this launch."""
+        if not self.usb_enabled.get():
+            remove_mf_shim(self.prefix)
+            return
+        if not install_mf_shim(self._appdir_for_runtime(), self.prefix):
+            self.usb_status.set("USB support isn't available in this build. Starting without it.")
+            return
+        try:
+            bridge = start_usb_bridge()
+        except (OSError, RuntimeError):
+            self.usb_status.set("The USB helper could not start. Starting without USB.")
+            return
+        env.update(bridge.environment())
+
     def set_installer_path(self, path: str | Path) -> None:
         self.installer_path.set(str(path))
         self._refresh_install_state()
@@ -433,7 +555,7 @@ class Launcher:
     def _lookup_latest_worker(self) -> None:
         try:
             release = fetch_latest_official_installer()
-            self.root.after(0, lambda: self._confirm_download(release))
+            self.root.after(0, lambda: self._handle_latest(release))
         except Exception as exc:
             self.root.after(0, lambda error=exc: self._lookup_failed(error))
 
@@ -446,6 +568,28 @@ class Launcher:
             parent=self.root,
         ):
             webbrowser.open(SUPPORT_PAGE)
+
+    def _handle_latest(self, release) -> None:
+        installed = installed_version(self.prefix)
+        if installed_executable(self.prefix).is_file() and update_decision(installed, release.version) == "current":
+            self._busy = False
+            self.status.set(f"Revo Scan {installed} is the latest version Revopoint lists ({release.version}).")
+            return
+        self._confirm_download(release)
+
+    def update_from_file(self) -> None:
+        self.choose_installer()
+        if Path(self.installer_path.get()).expanduser().is_file():
+            self._offer_update_run("the selected installer")
+
+    def _offer_update_run(self, what: str) -> None:
+        if messagebox.askyesno(
+            "Update Revo Scan",
+            f"Run {what} now?\n\nClose Revo Scan first. The installer opens its own window; "
+            "you complete its prompts and accept Revopoint's terms yourself.",
+            parent=self.root,
+        ):
+            self.run_installer()
 
     def _confirm_download(self, release) -> None:
         if not messagebox.askyesno(
@@ -483,6 +627,8 @@ class Launcher:
         self._busy = False
         self.set_installer_path(path)
         self.status.set(f"Downloaded Revo Scan {version}.")
+        if installed_executable(self.prefix).is_file():
+            self._offer_update_run(f"the Revo Scan {version} installer")
 
     def _download_failed(self, exc: Exception) -> None:
         self._busy = False
@@ -492,8 +638,20 @@ class Launcher:
     def _refresh_install_state(self) -> None:
         executable = installed_executable(self.prefix)
         selected_installer = Path(self.installer_path.get()).expanduser()
-        self.launch_button.configure(state="normal" if executable.is_file() else "disabled")
+        installed = executable.is_file()
+        self.launch_button.configure(state="normal" if installed else "disabled")
         self.install_button.configure(state="normal" if selected_installer.is_file() else "disabled")
+        # Installed: collapse section 1 to a one-line update row.
+        if installed:
+            version = installed_version(self.prefix)
+            self.installed_text.set(f"Revo Scan {version} is installed." if version else "Revo Scan is installed.")
+            self.installer_box.configure(text="1 · Update")
+            self.install_body.pack_forget()
+            self.update_row.pack(fill="x")
+        else:
+            self.installer_box.configure(text="1 · Install")
+            self.update_row.pack_forget()
+            self.install_body.pack(fill="x")
 
     def run_installer(self) -> None:
         installer = Path(self.installer_path.get()).expanduser()
@@ -543,12 +701,15 @@ class Launcher:
             )
             self._sanitize_prefix(env)
             env["WINELOADER"] = str(wine)
+            self._apply_usb(env)
             if target:
                 # Revo Scan reads its GPU list from DXGI; the wined3d renderer
                 # switch makes that read the layer's mapped Vulkan identity.
                 set_wine_gpu_override(self.prefix, wine, env, target)
             else:
-                clear_wine_gpu_override(self.prefix, wine, env)
+                # Without this Wine invents an adapter that Revo Scan accepts,
+                # so "off" would still behave like a mapping.
+                use_physical_gpu_identity(self.prefix, wine, env)
             subprocess.Popen([str(wine), str(executable)], env=env, cwd=str(executable.parent))
             if target:
                 self.status.set(

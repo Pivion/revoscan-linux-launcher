@@ -10,7 +10,10 @@ from revoscan_launcher.runtime import (
     LAYER_NAME,
     build_revoscan_environment,
     clear_wine_gpu_override,
+    installed_executable,
+    installed_version,
     mapping_layer_dir,
+    use_physical_gpu_identity,
     set_wine_gpu_override,
 )
 
@@ -164,6 +167,46 @@ class WineGpuOverrideTests(unittest.TestCase):
         deleted = [call[call.index("/v") + 1] for call in calls if "delete" in call]
         self.assertIn("renderer", deleted)
         self.assertTrue(any("renderer: cleared" in item for item in report))
+
+
+    def test_unmapped_launch_reports_the_physical_gpu(self):
+        # Wine's default GL renderer invents an adapter ("ATI Radeon HD 5600
+        # Series") that passes Revo Scan's AMD filter: an unrequested mapping.
+        # The Vulkan renderer without the layer reports the real adapter.
+        calls = []
+
+        def fake_reg(wine, env, args):
+            calls.append(args)
+            return True, "ok"
+
+        with patch("revoscan_launcher.runtime._wine_reg", side_effect=fake_reg):
+            report = use_physical_gpu_identity(Path("/prefix"), Path("/wine"), {})
+        added = [call for call in calls if "add" in call]
+        self.assertTrue(any("renderer" in call and "vulkan" in call for call in added), calls)
+        deleted = [call[call.index("/v") + 1] for call in calls if "delete" in call]
+        self.assertNotIn("renderer", deleted)
+        self.assertIn("VideoPciVendorID", deleted)
+        self.assertIn("renderer=vulkan: ok", report)
+
+
+class InstalledVersionTests(unittest.TestCase):
+    def _exe(self, root: Path, payload: bytes) -> Path:
+        exe = installed_executable(root)
+        exe.parent.mkdir(parents=True)
+        exe.write_bytes(payload)
+        return exe
+
+    def test_reads_product_version_from_the_executable(self):
+        with tempfile.TemporaryDirectory() as temp:
+            resource = "ProductVersion".encode("utf-16-le") + b"\0\0\0\0" + "6.4.5.1181".encode("utf-16-le") + b"\0\0"
+            self._exe(Path(temp), b"MZ" + b"\x90" * 64 + "FileVersion".encode("utf-16-le") + b"\0\0" + "6.4.51181".encode("utf-16-le") + b"\0\0" + resource)
+            self.assertEqual(installed_version(Path(temp)), "6.4.5.1181")
+
+    def test_missing_or_unversioned_executable_gives_none(self):
+        with tempfile.TemporaryDirectory() as temp:
+            self.assertIsNone(installed_version(Path(temp)))
+            self._exe(Path(temp), b"MZ no version here")
+            self.assertIsNone(installed_version(Path(temp)))
 
 
 if __name__ == "__main__":

@@ -55,6 +55,7 @@ cp "$ROOT/packaging/third-party-notices.txt" "$APPDIR/usr/share/doc/revoscan-lin
 cp "$ROOT/README.md" "$APPDIR/usr/share/doc/revoscan-linux-launcher/README.md"
 cp "$ROOT/src/vulkan_layer/VK_LAYER_REVOSCAN_LINUX_GPU_MAP.json" "$APPDIR/usr/share/vulkan/explicit_layer.d/"
 "$ROOT/scripts/build-layer.sh" "$APPDIR/usr/share/vulkan/explicit_layer.d/librevoscan_gpu_map.so"
+"$ROOT/scripts/build-mf-shim.sh" "$APPDIR/usr/lib/revoscan-mf-shim"
 cp -a /opt/wine-staging "$APPDIR/opt/"
 # Revo Scan is x86_64-only. Use Wine's 64-bit WoW64 path and avoid requiring host i386 glibc.
 rm -rf "$APPDIR/opt/wine-staging/lib/wine/i386-unix"

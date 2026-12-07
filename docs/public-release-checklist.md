@@ -11,6 +11,6 @@
 - [ ] License and source notices for every bundled dependency are included.
 - [ ] AppImage built on the oldest pinned target and smoke-tested on all advertised families.
 - [ ] Real GPU and POP 4 scan/fusion/export tested; otherwise mark those features unverified.
-- [ ] Run `scripts/audit-public-artifact.py` against the AppDir and release file.
+- [ ] Run `scripts/audit_public_artifact.py` against the AppDir and release file.
 - [ ] Review `git status --short`; verify no files under `local/` are tracked.
 - [ ] Release title and the first line of the release notes read `RevoScan Linux Launcher <version>` (matching the README header and AppImage name), not "Revo Scan on Linux".

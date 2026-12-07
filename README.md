@@ -25,13 +25,23 @@ Not affiliated with, endorsed by, or supported by Revopoint.
 4. **Connect the scanner.** Power the scanner on in Wi-Fi AP mode, connect your spare Wi-Fi adapter to its network in your desktop's network settings, then press *Allow scanner*. *Check status* shows whether the firewall is still blocking it.
 5. **Scan.** Press *Launch Revo Scan*.
 
+**Updating Revo Scan.** Once it is installed, section 1 shows the installed version. *Check for update* compares it with the version Revopoint lists and offers the download; *Update from file…* runs an installer you already have. Close Revo Scan first and complete the installer's prompts yourself.
+
 Your Revo Scan installation and settings live in `~/.local/share/revoscan-linux-launcher`. *Open data folder* takes you there.
+
+## Connecting by USB cable (experimental)
+
+Tick **Connect by USB** in section 2 before you launch. Press **Check USB** first: if it says the control interface is locked, press **Allow USB access** once (it installs a small system rule and asks for an administrator password), then unplug and replug the scanner.
+
+Revo Scan reads a USB scanner through Windows camera APIs that Wine doesn't have, so the launcher adds a bridge to the Linux camera drivers for this. It has been tested on one POP 4, with and without GPU acceleration in Revo Scan: it connects, shows the live preview and streams both cameras. Other scanner models are untested.
+
+With the box unticked nothing is changed, and the bridge file the launcher puts in the Revo Scan folder (`mf.dll`) is removed again on the next launch.
 
 ## If Revo Scan says your GPU is unsupported
 
 Open section 3, tick **Report GPU as**, choose the AMD card from the list, press **Test** to see what Revo Scan will be told, then launch.
 
-This changes only what the app is told about your GPU. It does not add memory, speed or features, and it can cause instability.
+With the box unticked, Revo Scan is shown your real GPU. This changes only what the app is told about your GPU. It does not add memory, speed or features, and it can cause instability.
 
 **NVIDIA cards (experimental).** Under Wine, Revo Scan can't use NVIDIA's CUDA acceleration, so with an NVIDIA card *GPU acceleration* is greyed out ("no compatible graphics found"). Reporting the card as an AMD card lets Revo Scan use it through its Vulkan path instead. This has been tested on a GeForce RTX 3090 with marker-based laser scans, fusion and meshing; other scan modes, AI foreground segmentation and other cards are untested.
 
@@ -40,13 +50,14 @@ This changes only what the app is told about your GPU. It does not add memory, s
 | Problem | What to try |
 | --- | --- |
 | Scanner isn't found | Make sure the spare Wi-Fi adapter is connected to the scanner's network, then press *Check status* → *Allow scanner*. |
+| Scanner isn't found over USB | Press *Check USB*. If the scanner stops responding, unplug it and plug it back in. |
 | *Allow scanner* asks for a password | Adding a firewall rule needs admin rights — that prompt is normal. |
 | *Download latest* fails | Press *Revopoint download page* and download the installer in your browser, then choose it with *Choose installer*. |
 | Windows installer won't start | Make sure the file is the `windows-x86_64` build from Revopoint, not a macOS or ARM build. |
 
 Known limits:
 
-- Bluetooth scanner discovery does not work, because Wine doesn't implement the Windows Bluetooth APIs Revo Scan uses. Wi-Fi and USB connections are unaffected.
+- Bluetooth scanner discovery does not work, because Wine doesn't implement the Windows Bluetooth APIs Revo Scan uses. Wi-Fi is unaffected; USB works only through the experimental option above.
 - This is a preview build. Scan quality and distro support are still being tested.
 
 ## What isn't included

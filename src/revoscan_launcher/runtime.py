@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 import subprocess
 
@@ -149,6 +150,45 @@ def clear_wine_gpu_override(prefix: Path, wine: Path, env: dict[str, str]) -> li
         ok, message = _wine_reg(wine, env, ["delete", _D3D_KEY, "/v", value, "/f"])
         report.append(f"{value}: {'cleared' if ok else message or 'absent'}")
     return report
+
+
+def use_physical_gpu_identity(prefix: Path, wine: Path, env: dict[str, str]) -> list[str]:
+    """No mapping requested: make Revo Scan see the real adapter.
+
+    Wine's default GL-backed wined3d does not report the host GPU; it invents
+    one (seen: "ATI Radeon HD 5600 Series", 16 GiB), which passes Revo Scan's
+    AMD filter and so acts as a mapping nobody asked for. With the Vulkan
+    renderer and no mapping layer, DXGI reports the physical adapter instead.
+    """
+    report: list[str] = []
+    ok, message = _wine_reg(
+        wine, env,
+        ["add", _D3D_KEY, "/v", "renderer", "/t", "REG_SZ", "/d", "vulkan", "/f"],
+    )
+    report.append(f"renderer=vulkan: {'ok' if ok else 'FAILED ' + message}")
+    # Legacy identity values written by an early launcher version.
+    for value in ("VideoPciVendorID", "VideoPciDeviceID", "VideoDescription"):
+        ok, message = _wine_reg(wine, env, ["delete", _D3D_KEY, "/v", value, "/f"])
+        report.append(f"{value}: {'cleared' if ok else message or 'absent'}")
+    return report
+
+
+_PRODUCT_VERSION = re.compile(
+    "ProductVersion".encode("utf-16-le") + rb"(?:\x00)*((?:[0-9.]\x00){3,24})"
+)
+
+
+def installed_version(prefix: Path) -> str | None:
+    """Version of the installed Revo Scan, read from its executable's resources."""
+    try:
+        data = installed_executable(prefix).read_bytes()
+    except OSError:
+        return None
+    match = _PRODUCT_VERSION.search(data)
+    if not match:
+        return None
+    version = match.group(1).decode("utf-16-le").strip(".")
+    return version if re.fullmatch(r"\d+(\.\d+)+", version) else None
 
 
 def sanitize_bluetooth(prefix: Path) -> list[str]:

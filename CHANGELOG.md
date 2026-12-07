@@ -1,9 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-12-07
 
 Launcher
 
+- New experimental **Connect by USB** option. Revo Scan reads USB scanners through Windows Media Foundation capture, which Wine does not implement, so until now a USB-connected scanner was never found. The launcher now bridges those calls to the Linux camera drivers (V4L2) and the scanner's UVC extension unit. Tested on one POP 4 with Revo Scan 6.4.5: the scanner connects as "USB 3.0", the preview runs and both cameras stream. Works with and without GPU acceleration in Revo Scan. *Check USB* and *Allow USB access* handle the one permission the scanner's control interface needs.
+- Earlier notes said USB connections were "unaffected" under Wine. That was untested and wrong: USB did not work before this option.
+- The window title and app-menu name are now "RevoScan Linux Launcher".
+- With **Report GPU as** unticked, Revo Scan now sees your real GPU. Before, Wine's default renderer invented an adapter ("ATI Radeon HD 5600 Series") that Revo Scan accepted as an AMD card, so GPU acceleration stayed available as if a mapping were on. Unticked launches now select Wine's Vulkan renderer without the mapping layer. If Revo Scan then rejects your real GPU, tick the box and choose a target.
+- Section 1 becomes a one-line **Update** row once Revo Scan is installed: it shows the installed version, *Check for update* compares it with the version Revopoint lists, and *Update from file…* runs an installer you already have. Downloads and the installer still ask first, and you complete the installer yourself.
+- Tidier window: the scanner section is split into Wi-Fi and USB, GPU entries no longer repeat the PCI ID, the *Test* result is a two-line summary with the verdict first (the long report used to push it out of view), and the disclaimers are merged into one line.
 - The *Test* report no longer pushes section 4 off the bottom of the window. The GPU section keeps room for the report, and the window opens at the height its content needs (it previously cut off the bottom on some displays). The window is never resized after it opens, so it does not jump on desktops that re-place resized windows.
 - NVIDIA graphics cards can now use *Report GPU as* (experimental). Under Wine, Revo Scan's NVIDIA (CUDA) acceleration is unavailable and its Vulkan path accepts only AMD cards; reporting the NVIDIA card as AMD enables GPU acceleration. Tested on a GeForce RTX 3090 with Revo Scan 6.4.5: marker-based laser scanning, GPU fusion and meshing worked. Foreground segmentation and other scan modes are untested. The window marks NVIDIA mapping as experimental. Known issue: with the Dark object preset the live preview can take a few seconds to start; wait, or restart the scan.
 - `--vulkan-check` now also picks an NVIDIA adapter when it is the only mappable GPU.

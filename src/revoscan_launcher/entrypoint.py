@@ -148,6 +148,14 @@ def run(
         return check_bundled_wine(output)
     if args == ["--vulkan-check"]:
         return check_vulkan_identity(output)
+    if args == ["--usb-bridge"]:
+        token = os.environ.get("REVOSCAN_USB_BRIDGE_TOKEN", "")
+        if len(token) != 32:
+            print("REVOSCAN_USB_BRIDGE_TOKEN is not set; the launcher starts this helper.", file=output)
+            return 2
+        from revoscan_launcher import usb_bridge
+
+        return usb_bridge.run_bridge(token, output=output)
     if main_function is None:
         from revoscan_launcher.gui import main as main_function
     main_function()

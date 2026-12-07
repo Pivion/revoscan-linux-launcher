@@ -9,3 +9,5 @@ The layer manifest uses a manifest-relative library path (`./librevoscan_gpu_map
 ## Public build status
 
 The source, GUI, installer logic, mapping core, tests, and public-payload audit exist. The clean multi-distro AppImage builder and distro matrix are still in progress. No public release is authorized until the payload audit and all pinned distro smoke tests pass.
+
+The Media Foundation capture shim (`usr/lib/revoscan-mf-shim/mf.dll`, built from `src/mf_shim` with the container's mingw-w64 by `scripts/build-mf-shim.sh`) is this project's own code. Its export list is generated from the bundled Wine's `mf.dll` at build time; no Wine code is copied into it. The launcher copies it next to `RevoScan6.exe` only when the user ticks *Connect by USB cable*, and removes it again otherwise.

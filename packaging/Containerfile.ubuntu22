@@ -25,4 +25,9 @@ RUN dpkg --add-architecture i386 \
        "wine-staging-i386:i386=${WINEHQ_VERSION}" \
     && rm -rf /var/lib/apt/lists/*
 
+# Windows cross-compiler for the Media Foundation capture shim (src/mf_shim).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      gcc-mingw-w64-x86-64 \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /src

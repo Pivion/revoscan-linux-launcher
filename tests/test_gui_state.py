@@ -27,12 +27,71 @@ class FakeButton:
         self.state = kwargs.get("state")
 
 
+class FakeSection:
+    """Stands in for the section frame, its update row and its install body."""
+
+    def __init__(self):
+        self.text = None
+        self.shown = False
+
+    def configure(self, **kwargs):
+        self.text = kwargs.get("text", self.text)
+
+    def pack(self, **kwargs):
+        self.shown = True
+
+    def pack_forget(self):
+        self.shown = False
+
+
+def _with_install_section(launcher):
+    launcher.installer_box = FakeSection()
+    launcher.update_row = FakeSection()
+    launcher.install_body = FakeSection()
+    launcher.installed_text = FakeVar()
+    return launcher
+
+
 class InstallerButtonStateTests(unittest.TestCase):
+    def test_not_installed_shows_the_full_install_section(self):
+        with tempfile.TemporaryDirectory() as temp:
+            launcher = _with_install_section(Launcher.__new__(Launcher))
+            launcher.installer_path = FakeVar()
+            launcher.prefix = Path(temp) / "prefix"
+            launcher.install_button = FakeButton()
+            launcher.launch_button = FakeButton()
+            launcher._refresh_install_state()
+            self.assertEqual(launcher.installer_box.text, "1 · Install")
+            self.assertTrue(launcher.install_body.shown)
+            self.assertFalse(launcher.update_row.shown)
+            self.assertEqual(launcher.launch_button.state, "disabled")
+
+    def test_installed_collapses_to_an_update_row_with_the_version(self):
+        from revoscan_launcher.runtime import installed_executable
+
+        with tempfile.TemporaryDirectory() as temp:
+            launcher = _with_install_section(Launcher.__new__(Launcher))
+            launcher.installer_path = FakeVar()
+            launcher.prefix = Path(temp) / "prefix"
+            exe = installed_executable(launcher.prefix)
+            exe.parent.mkdir(parents=True)
+            exe.write_bytes(
+                b"MZ" + "ProductVersion".encode("utf-16-le") + b"\0\0" + "6.4.5.1181".encode("utf-16-le") + b"\0\0"
+            )
+            launcher.install_button = FakeButton()
+            launcher.launch_button = FakeButton()
+            launcher._refresh_install_state()
+            self.assertEqual(launcher.installer_box.text, "1 · Update")
+            self.assertTrue(launcher.update_row.shown)
+            self.assertFalse(launcher.install_body.shown)
+            self.assertEqual(launcher.installed_text.get(), "Revo Scan 6.4.5.1181 is installed.")
+            self.assertEqual(launcher.launch_button.state, "normal")
+
     def test_selecting_a_valid_installer_enables_run_installer_button(self):
         with tempfile.TemporaryDirectory() as temp:
             installer = Path(temp) / "RevoScan6-6.4.1.1088-windows-x86_64.exe"
             installer.write_bytes(b"test fixture")
-            launcher = Launcher.__new__(Launcher)
+            launcher = _with_install_section(Launcher.__new__(Launcher))
             launcher.installer_path = FakeVar()
             launcher.prefix = Path(temp) / "prefix"
             launcher.install_button = FakeButton()
@@ -42,7 +101,7 @@ class InstallerButtonStateTests(unittest.TestCase):
 
     def test_nonexistent_installer_keeps_run_button_disabled(self):
         with tempfile.TemporaryDirectory() as temp:
-            launcher = Launcher.__new__(Launcher)
+            launcher = _with_install_section(Launcher.__new__(Launcher))
             launcher.installer_path = FakeVar()
             launcher.prefix = Path(temp) / "prefix"
             launcher.install_button = FakeButton()
@@ -227,7 +286,8 @@ class WindowSizeTests(unittest.TestCase):
     def test_mapping_status_area_reserves_whole_lines(self):
         from revoscan_launcher.gui import MAPPING_STATUS_LINES, reserved_height
 
-        self.assertGreaterEqual(MAPPING_STATUS_LINES, 6)  # a typical Test report
+        # The Test report is summarised to its verdict plus the profile line.
+        self.assertGreaterEqual(MAPPING_STATUS_LINES, 3)
         self.assertEqual(reserved_height(linespace=17, lines=7), 119)
 
     def test_window_is_sized_once_to_its_content(self):
@@ -311,6 +371,143 @@ class MappingControlTests(unittest.TestCase):
         self.assertEqual(launcher.target_combo.state, "disabled")
         self.assertIsNone(target)
         self.assertIn("NVIDIA", launcher.status.get())
+
+
+class UsbLaunchTests(unittest.TestCase):
+    def _launcher(self, enabled):
+        launcher = Launcher.__new__(Launcher)
+        launcher.usb_enabled = FakeVar(enabled)
+        launcher.usb_status = FakeVar()
+        launcher.prefix = Path("/prefix")
+        return launcher
+
+    def test_usb_off_removes_the_shim_and_starts_no_bridge(self):
+        launcher = self._launcher(False)
+        env = {}
+        with patch.object(Launcher, "_appdir_for_runtime", return_value=Path("/appdir")), patch(
+            "revoscan_launcher.gui.remove_mf_shim"
+        ) as remove, patch("revoscan_launcher.gui.start_usb_bridge") as start:
+            launcher._apply_usb(env)
+        remove.assert_called_once_with(Path("/prefix"))
+        start.assert_not_called()
+        self.assertEqual(env, {})
+
+    def test_usb_on_installs_the_shim_and_passes_the_bridge_address(self):
+        launcher = self._launcher(True)
+        env = {}
+        bridge = type("Bridge", (), {"environment": lambda self: {"REVOSCAN_USB_BRIDGE": "1:t"}})()
+        with patch.object(Launcher, "_appdir_for_runtime", return_value=Path("/appdir")), patch(
+            "revoscan_launcher.gui.install_mf_shim", return_value=True
+        ) as install, patch("revoscan_launcher.gui.start_usb_bridge", return_value=bridge):
+            launcher._apply_usb(env)
+        install.assert_called_once_with(Path("/appdir"), Path("/prefix"))
+        self.assertEqual(env, {"REVOSCAN_USB_BRIDGE": "1:t"})
+
+    def test_usb_on_without_shim_in_this_build_says_so_and_starts_nothing(self):
+        launcher = self._launcher(True)
+        env = {}
+        with patch.object(Launcher, "_appdir_for_runtime", return_value=Path("/appdir")), patch(
+            "revoscan_launcher.gui.install_mf_shim", return_value=False
+        ), patch("revoscan_launcher.gui.start_usb_bridge") as start:
+            launcher._apply_usb(env)
+        start.assert_not_called()
+        self.assertEqual(env, {})
+        self.assertIn("isn't available", launcher.usb_status.get())
+
+    def test_bridge_failure_does_not_block_the_launch(self):
+        launcher = self._launcher(True)
+        env = {}
+        with patch.object(Launcher, "_appdir_for_runtime", return_value=Path("/appdir")), patch(
+            "revoscan_launcher.gui.install_mf_shim", return_value=True
+        ), patch("revoscan_launcher.gui.start_usb_bridge", side_effect=RuntimeError("no")):
+            launcher._apply_usb(env)
+        self.assertEqual(env, {})
+        self.assertIn("could not start", launcher.usb_status.get())
+
+
+class WindowCopyTests(unittest.TestCase):
+    def test_test_report_is_summarised_with_the_verdict_first(self):
+        from revoscan_launcher.gui import MAPPING_STATUS_LINES, summarize_mapping_report
+
+        report = "\n".join(
+            [
+                "Mapping profile: 1002:1900 (Radeon 780M) -> AMD Radeon RX 6750 GRE",
+                "vendorID = 0x1002", "deviceID = 0x73df", "deviceName = AMD Radeon RX 6750 GRE",
+                "vendorID = 0x10005", "deviceID = 0x0000", "deviceName = llvmpipe",
+                "vendorID = 0x8086", "deviceID = 0x1234", "deviceName = Intel",
+                "Mapping target requested: AMD Radeon RX 6750 GRE",
+                "Mapping applied: the reported identity is the mapped target.",
+            ]
+        )
+        summary = summarize_mapping_report(report)
+        lines = summary.splitlines()
+        self.assertEqual(lines[0], "Mapping applied: the reported identity is the mapped target.")
+        self.assertIn("Mapping profile: 1002:1900", lines[1])
+        self.assertLessEqual(len(lines), MAPPING_STATUS_LINES)
+
+    def test_single_line_reports_are_kept_as_they_are(self):
+        from revoscan_launcher.gui import summarize_mapping_report
+
+        self.assertEqual(summarize_mapping_report("vulkaninfo was not found."), "vulkaninfo was not found.")
+        self.assertEqual(summarize_mapping_report("  \n"), "No output.")
+
+    def test_gpu_label_does_not_repeat_the_pci_id(self):
+        from revoscan_launcher.gpu import GpuAdapter
+        from revoscan_launcher.gui import adapter_label
+
+        unnamed = GpuAdapter(0x1002, 0x1900, "Amd GPU 1002:1900")
+        self.assertEqual(adapter_label(unnamed), "AMD GPU (1002:1900)")
+        named = GpuAdapter(0x10DE, 0x2204, "GeForce RTX 3090")
+        self.assertEqual(adapter_label(named), "NVIDIA GeForce RTX 3090 (10de:2204)")
+        already = GpuAdapter(0x8086, 0xE202, "Intel Arc B580")
+        self.assertEqual(adapter_label(already), "Intel Arc B580 (8086:e202)")
+
+
+class UpdateDecisionTests(unittest.TestCase):
+    def test_newer_listed_version_is_an_update(self):
+        from revoscan_launcher.gui import update_decision
+
+        self.assertEqual(update_decision("6.4.5.1181", "6.5.0.1200"), "update")
+        self.assertEqual(update_decision("6.4.5.1181", "6.4.10.5"), "update")
+
+    def test_same_or_older_listed_version_is_current(self):
+        from revoscan_launcher.gui import update_decision
+
+        self.assertEqual(update_decision("6.4.5.1181", "6.4.5.1181"), "current")
+        self.assertEqual(update_decision("6.4.5.1181", "6.4.5"), "current")
+        self.assertEqual(update_decision("6.4.5.1181", "6.3.9.900"), "current")
+
+    def test_unknown_installed_version_cannot_be_compared(self):
+        from revoscan_launcher.gui import update_decision
+
+        self.assertEqual(update_decision(None, "6.5.0"), "unknown")
+        self.assertEqual(update_decision("garbage", "6.5.0"), "unknown")
+
+
+class UnmappedLaunchTests(unittest.TestCase):
+    def test_mapping_status_when_off_says_what_revo_scan_sees(self):
+        with tempfile.TemporaryDirectory() as temp:
+            launcher = Launcher.__new__(Launcher)
+            launcher.adapter_items = []
+            launcher.adapter_combo = FakeCombo(-1)
+            launcher.mapping_enabled = FakeVar(False)
+            launcher.mapping_status = FakeVar()
+            with patch.object(Launcher, "_appdir_for_runtime", return_value=Path(temp)):
+                launcher._update_mapping_status()
+            self.assertIn("real GPU", launcher.mapping_status.get())
+
+
+class WindowTitleTests(unittest.TestCase):
+    def test_window_title_matches_the_project_name(self):
+        from revoscan_launcher.gui import WINDOW_TITLE
+
+        self.assertEqual(WINDOW_TITLE, "RevoScan Linux Launcher")
+
+    def test_desktop_entry_uses_the_same_name(self):
+        from revoscan_launcher.gui import WINDOW_TITLE
+
+        desktop = Path(__file__).resolve().parents[1] / "packaging/revoscan-linux-launcher.desktop"
+        self.assertIn(f"Name={WINDOW_TITLE}\n", desktop.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
