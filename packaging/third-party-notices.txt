@@ -5,6 +5,7 @@ This public AppImage bundles or incorporates the following open-source component
 - PyInstaller 6.22.3: see the copied PyInstaller license and its bootloader exception.
 - certifi 2026.7.22: Mozilla Public License 2.0; see the copied certifi license.
 - Khronos Vulkan-Headers (commit acbb9391c0a597272800cd3f4363661c00a27c77): Apache-2.0 OR MIT; see vendor/Vulkan-Headers/LICENSE.md.
+- mingw-w64 runtime and GCC runtime library (libgcc), statically linked into the Windows-side capture shim `usr/lib/revoscan-mf-shim/mf.dll` by the Ubuntu 22.04 `gcc-mingw-w64-x86-64` toolchain: mingw-w64 runtime under the Zope Public License 2.1 / public domain; libgcc under GPL-3.0-or-later with the GCC Runtime Library Exception. Sources: https://www.mingw-w64.org/ and https://gcc.gnu.org/
 - AppImage type-2 runtime is embedded by appimagetool from AppImage's official release. See the upstream runtime project and license: https://github.com/AppImage/type2-runtime
 
-The launcher and Vulkan mapping layer are MIT-licensed. Revopoint/Revo Scan software is not bundled and remains subject to its separate vendor license.
+The launcher, the Vulkan mapping layer and the Media Foundation capture shim are this project's own code and MIT-licensed. The shim's export list is generated from the names exported by Wine's mf.dll; it contains no Wine code. Revopoint/Revo Scan software is not bundled and remains subject to its separate vendor license.

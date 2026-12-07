@@ -1,3 +1,5 @@
+> Correction (2026-12-07): the note below that USB is "unaffected" was untested and wrong. USB did not work under Wine until the experimental USB option in 0.2.0.
+
 Revo Scan on Linux 0.1.3 — first build where GPU acceleration actually works.
 
 **Highlights**

@@ -142,16 +142,6 @@ def set_wine_gpu_override(prefix: Path, wine: Path, env: dict[str, str], target)
     return report
 
 
-def clear_wine_gpu_override(prefix: Path, wine: Path, env: dict[str, str]) -> list[str]:
-    report: list[str] = []
-    # Drop the Vulkan-renderer selection plus any legacy identity values that a
-    # previous launcher version wrote and this Wine build ignores.
-    for value in ("renderer", "VideoPciVendorID", "VideoPciDeviceID", "VideoDescription"):
-        ok, message = _wine_reg(wine, env, ["delete", _D3D_KEY, "/v", value, "/f"])
-        report.append(f"{value}: {'cleared' if ok else message or 'absent'}")
-    return report
-
-
 def use_physical_gpu_identity(prefix: Path, wine: Path, env: dict[str, str]) -> list[str]:
     """No mapping requested: make Revo Scan see the real adapter.
 

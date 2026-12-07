@@ -14,6 +14,7 @@ import webbrowser
 
 from .gpu import (
     AMD_TARGETS,
+    DEFAULT_TARGET_KEY,
     EXPERIMENTAL_SOURCE_VENDORS,
     MAPPABLE_SOURCE_VENDORS,
     GpuAdapter,
@@ -152,7 +153,7 @@ class Launcher:
         self.selected_adapter: GpuAdapter | None = None
         self.adapter_items: list[GpuAdapter] = []
         self.mapping_enabled = tk.BooleanVar(value=False)
-        self.target_key = tk.StringVar(value="intel-b580")
+        self.target_key = tk.StringVar(value=DEFAULT_TARGET_KEY)
         self.status = tk.StringVar(value="Choose the Revo Scan installer to begin.")
         self._busy = False
 
@@ -288,7 +289,7 @@ class Launcher:
         self.target_combo.pack(side="left", padx=8)
         self.target_combo.configure(values=tuple(t.name for t in AMD_TARGETS.values()))
         self._target_by_name = {t.name: t for t in AMD_TARGETS.values()}
-        self.target_combo.set(AMD_TARGETS["intel-b580"].name)
+        self.target_combo.set(AMD_TARGETS[DEFAULT_TARGET_KEY].name)
         ttk.Label(
             gpu_box,
             text=(

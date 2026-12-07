@@ -9,7 +9,6 @@ from revoscan_launcher.gpu import AMD_TARGETS, GpuAdapter
 from revoscan_launcher.runtime import (
     LAYER_NAME,
     build_revoscan_environment,
-    clear_wine_gpu_override,
     installed_executable,
     installed_version,
     mapping_layer_dir,
@@ -154,20 +153,6 @@ class WineGpuOverrideTests(unittest.TestCase):
         self.assertIn("renderer=vulkan: ok", report)
         # The legacy identity keys are not honoured by this Wine build.
         self.assertFalse(any("VideoPciVendorID" in call for call in calls))
-
-    def test_clearing_removes_the_renderer_selection(self):
-        calls = []
-
-        def fake_reg(wine, env, args):
-            calls.append(args)
-            return True, "ok"
-
-        with patch("revoscan_launcher.runtime._wine_reg", side_effect=fake_reg):
-            report = clear_wine_gpu_override(Path("/prefix"), Path("/wine"), {})
-        deleted = [call[call.index("/v") + 1] for call in calls if "delete" in call]
-        self.assertIn("renderer", deleted)
-        self.assertTrue(any("renderer: cleared" in item for item in report))
-
 
     def test_unmapped_launch_reports_the_physical_gpu(self):
         # Wine's default GL renderer invents an adapter ("ATI Radeon HD 5600

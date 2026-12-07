@@ -65,6 +65,7 @@ def check_vulkan_identity(
         return 2
     from revoscan_launcher.gpu import (
         AMD_TARGETS,
+        DEFAULT_TARGET_KEY,
         MAPPABLE_SOURCE_VENDORS,
         build_mapping_environment,
         detect_adapters,
@@ -81,7 +82,7 @@ def check_vulkan_identity(
             print("No AMD, Intel or NVIDIA adapter detected; nothing to map.", file=output)
             return 0
     if target is None:
-        target = AMD_TARGETS["intel-b580"]
+        target = AMD_TARGETS[DEFAULT_TARGET_KEY]
     mapping_env = build_mapping_environment(source, target)
     mapping_env["VK_INSTANCE_LAYERS"] = "VK_LAYER_REVOSCAN_LINUX_GPU_MAP"
     appdir = os.environ.get("APPDIR")

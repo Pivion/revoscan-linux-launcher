@@ -8,13 +8,16 @@ Not affiliated with, endorsed by, or supported by Revopoint.
 
 - Installs and starts Revo Scan from one window — Wine included.
 - Finds the current Windows installer on Revopoint's site and downloads it after you confirm, or uses an installer you already have.
-- Adds the firewall rule that lets Revo Scan see your scanner, with a button instead of a terminal command.
+- Adds the firewall rule that lets Revo Scan see your scanner over Wi-Fi, with a button instead of a terminal command.
+- Can connect the scanner by USB cable (experimental).
 - Optionally reports your graphics card (AMD, Intel, or experimentally NVIDIA) to Revo Scan as a supported AMD card, if Revo Scan refuses to use the real one.
+- Shows the installed Revo Scan version and checks Revopoint's site for a newer one.
 
 ## Before you start
 
 - A 64-bit Linux desktop with working Vulkan graphics drivers.
-- NetworkManager for Wi-Fi, and firewalld if you want the firewall button to work.
+- For Wi-Fi scanning: a way to connect to the scanner's network in your desktop settings, and firewalld if you want the firewall button to work.
+- For USB scanning: `pkexec` (polkit) for the one-time *Allow USB access* button.
 - Around 1 GB of free space for the launcher, Wine and Revo Scan.
 
 ## Using it
@@ -22,8 +25,8 @@ Not affiliated with, endorsed by, or supported by Revopoint.
 1. **Start the launcher.** Everything happens from this window.
 2. **Get the installer.** Pick a `RevoScan6-…-windows-x86_64.exe` you already have, or press *Download latest from Revopoint*. It shows the version and URL and asks before downloading. You accept Revopoint's licence yourself.
 3. **Install.** Press *Install Revo Scan* and complete the setup window that opens.
-4. **Connect the scanner.** Power the scanner on in Wi-Fi AP mode, connect your spare Wi-Fi adapter to its network in your desktop's network settings, then press *Allow scanner*. *Check status* shows whether the firewall is still blocking it.
-5. **Scan.** Press *Launch Revo Scan*.
+4. **Connect the scanner.** Power the scanner on in Wi-Fi AP mode, connect your spare Wi-Fi adapter to its network in your desktop's network settings, then press *Allow scanner*. *Check status* shows whether the firewall is still blocking it. To use a USB cable instead, see the next section.
+5. **Scan.** Press *Launch Revo Scan* at the top of the window.
 
 **Updating Revo Scan.** Once it is installed, section 1 shows the installed version. *Check for update* compares it with the version Revopoint lists and offers the download; *Update from file…* runs an installer you already have. Close Revo Scan first and complete the installer's prompts yourself.
 
@@ -33,15 +36,17 @@ Your Revo Scan installation and settings live in `~/.local/share/revoscan-linux-
 
 Tick **Connect by USB** in section 2 before you launch. Press **Check USB** first: if it says the control interface is locked, press **Allow USB access** once (it installs a small system rule and asks for an administrator password), then unplug and replug the scanner.
 
-Revo Scan reads a USB scanner through Windows camera APIs that Wine doesn't have, so the launcher adds a bridge to the Linux camera drivers for this. It has been tested on one POP 4, with and without GPU acceleration in Revo Scan: it connects, shows the live preview and streams both cameras. Other scanner models are untested.
+Revo Scan reads a USB scanner through Windows camera APIs that Wine doesn't have, so the launcher adds a bridge to the Linux camera drivers for this. It has been tested with one POP 4 on two computers (AMD and Intel graphics), with and without GPU acceleration in Revo Scan: it connects, shows the live preview and scans, with point clouds captured as expected. Other scanner models are untested.
 
 With the box unticked nothing is changed, and the bridge file the launcher puts in the Revo Scan folder (`mf.dll`) is removed again on the next launch.
 
 ## If Revo Scan says your GPU is unsupported
 
-Open section 3, tick **Report GPU as**, choose the AMD card from the list, press **Test** to see what Revo Scan will be told, then launch.
+Open section 3, tick **Report GPU as**, choose a card from the list (all are AMD, the only kind Revo Scan accepts), press **Test** to see what Revo Scan will be told, then launch.
 
-With the box unticked, Revo Scan is shown your real GPU. This changes only what the app is told about your GPU. It does not add memory, speed or features, and it can cause instability.
+It has been seen working with AMD and Intel graphics, and by a contributor with NVIDIA. On a slow integrated GPU, Revo Scan's CPU mode can still be the faster choice.
+
+Reporting a different card changes only what Revo Scan is told about your GPU. It does not add memory, speed or features, and it can cause instability. With the box unticked, Revo Scan is shown your real GPU.
 
 **NVIDIA cards (experimental).** Under Wine, Revo Scan can't use NVIDIA's CUDA acceleration, so with an NVIDIA card *GPU acceleration* is greyed out ("no compatible graphics found"). Reporting the card as an AMD card lets Revo Scan use it through its Vulkan path instead. This has been tested on a GeForce RTX 3090 with marker-based laser scans, fusion and meshing; other scan modes, AI foreground segmentation and other cards are untested.
 
@@ -66,19 +71,19 @@ The launcher, its AppImage and this repository contain **no Revopoint software**
 
 ## Status
 
-Latest build: **0.1.3** (preview) — `RevoScan-Linux-Launcher-0.1.3-x86_64.AppImage`, 411,826,680 bytes.
+Latest release: **0.2.1** (preview) — `RevoScan-Linux-Launcher-0.2.1-x86_64.AppImage`. Its size and SHA-256 are in `SHA256SUMS` on the [release page](https://github.com/Pivion/revoscan-linux-launcher/releases).
 
-```
-SHA-256  37e10be9483e0bd3c3b594cabcc21844e037e7a753e7efbbbfc8a1a51d3b6b38
-```
+Built on Ubuntu 22.04 (glibc 2.35) with Wine 11.0 Staging, the Vulkan mapping layer and the USB capture bridge; contains no Revopoint software. Passed the public-payload audit, a containerised GUI smoke test, and `--check-wine` / `--vulkan-check` on a Fedora host. Scanning has been done on three machines: a Fedora desktop with AMD graphics (laser-mode scans over Wi-Fi through fusion and meshing on 0.1.3, scans over USB on 0.2.0), a Fedora laptop with Intel graphics, and a contributor's NVIDIA system. Most distros are still untested — see [PROGRESS.md](PROGRESS.md) and [docs/cross-distro-matrix.md](docs/cross-distro-matrix.md).
 
-Built on Ubuntu 22.04 (glibc 2.35) with Wine 11.0 Staging and the Vulkan mapping layer; contains no Revopoint software. Passed the public-payload audit, a containerised GUI smoke test, and `--check-wine` / `--vulkan-check` on a Fedora 44 host (Intel GPU, mapping applied). Other distros are still untested — see [PROGRESS.md](PROGRESS.md).
+[CHANGELOG.md](CHANGELOG.md) lists what changed in each release.
 
 ## Development
 
 ```bash
-python -m unittest discover -s tests -v
+PYTHONPATH=src python -m unittest discover -s tests -v
 bash tests/run-c-tests.sh
 ```
+
+The AppImage is built in a pinned container with `scripts/build-appimage.sh` (needs podman).
 
 Build, packaging and release rules are in [AGENTS.md](AGENTS.md), status and evidence in [PROGRESS.md](PROGRESS.md), and packaging notes in `packaging/README.md` and `docs/`.

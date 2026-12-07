@@ -62,7 +62,7 @@ class VulkanCheckTests(unittest.TestCase):
         nvidia = GpuAdapter.from_pci("0x10de", "0x2204", "NVIDIA GeForce RTX 3090")
         summary = SimpleNamespace(
             returncode=0,
-            stdout="vendorID = 0x8086\ndeviceID = 0xe202\ndeviceName = Intel(R) Arc(TM) B580 Graphics\n",
+            stdout="vendorID = 0x1002\ndeviceID = 0x7470\ndeviceName = AMD Radeon RX 6750 GRE\n",
         )
         output = StringIO()
         with patch("shutil.which", return_value="/usr/bin/vulkaninfo"), patch(
@@ -77,6 +77,9 @@ class VulkanCheckTests(unittest.TestCase):
         self.assertIn("10de:2204", output.getvalue())
         self.assertEqual(ran.call_args.kwargs["env"]["REVOSCAN_MAP_SOURCE_VENDOR"], "10de")
         self.assertIn("Mapping applied", output.getvalue())
+        # The default target must be one Revo Scan's AMD-only filter accepts.
+        self.assertEqual(ran.call_args.kwargs["env"]["REVOSCAN_MAP_TARGET_VENDOR"], "1002")
+        self.assertIn("Mapping target requested: AMD Radeon RX 6750 GRE", output.getvalue())
 
 
 if __name__ == "__main__":

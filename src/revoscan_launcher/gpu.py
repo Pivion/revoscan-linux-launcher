@@ -48,12 +48,14 @@ class GpuTarget:
 
 
 # These are selectable reported identities, not claims about real compute support.
+# AMD only: Revo Scan's Vulkan GPU filter accepts AMD discrete cards and nothing else.
 AMD_TARGETS = {
+    "rx-6750-gre": GpuTarget("rx-6750-gre", "AMD Radeon RX 6750 GRE", 0x1002, 0x7470),
     "rx-7700-xt": GpuTarget("rx-7700-xt", "AMD Radeon RX 7700 XT", 0x1002, 0x7480),
     "rx-9070-xt": GpuTarget("rx-9070-xt", "AMD Radeon RX 9070 XT", 0x1002, 0x7550),
-    "rx-6750-gre": GpuTarget("rx-6750-gre", "AMD Radeon RX 6750 GRE", 0x1002, 0x7470),
-    "intel-b580": GpuTarget("intel-b580", "Intel(R) Arc(TM) B580 Graphics", 0x8086, 0xE202),
 }
+# The oldest card is the default: the one most likely to be known to any Revo Scan build.
+DEFAULT_TARGET_KEY = "rx-6750-gre"
 
 
 def parse_pci_id(value: str | int) -> int:

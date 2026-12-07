@@ -62,7 +62,20 @@ int main(void) {
     assert(strcmp(parsed.target_name, "AMD Radeon RX 7700 XT") == 0);
     assert(parse_gpu_map("8086", "7d55", "1002", "AMD Radeon RX 7700 XT", "7480", &parsed) == 1);
     assert(parsed.target_device_id == 0x7480);
-    /* NVIDIA sources are accepted (experimental); targets stay AMD/Intel. */
+    /* Targets are AMD only: an Intel target is refused by parser and mapper. */
+    assert(parse_gpu_map("8086", "7d55", "8086", "Intel(R) Arc(TM) B580 Graphics", "e202", &parsed) == 0);
+    {
+        GpuMap intel_target = mapping;
+        VkPhysicalDeviceProperties untouched = sample(
+            0x8086, 0x7d55, VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU, "Intel Arc Graphics");
+        intel_target.enabled = 1;
+        intel_target.source_vendor_id = 0x8086;
+        intel_target.source_device_id = 0x7d55;
+        intel_target.target_vendor_id = 0x8086;
+        assert(apply_gpu_map(&untouched, &intel_target) == 0);
+        assert(untouched.vendorID == 0x8086);
+    }
+    /* NVIDIA sources are accepted (experimental); targets stay AMD. */
     assert(parse_gpu_map("10de", "2204", "1002", "AMD Radeon RX 7700 XT", "7480", &parsed) == 1);
     assert(parsed.source_vendor_id == 0x10de && parsed.source_device_id == 0x2204);
     VkPhysicalDeviceProperties nvidia = sample(

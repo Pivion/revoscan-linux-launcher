@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.1 — 2026-12-07
+
+Launcher
+
+- The Intel Arc B580 choice is gone from *Report GPU as*. Revo Scan's GPU check accepts AMD cards only, so that target could never enable GPU acceleration (confirmed again on an Intel laptop); it was also the default. The list is now AMD-only and defaults to AMD Radeon RX 6750 GRE (the oldest of the three, so the most likely to be recognised), in the window and in `--vulkan-check`. Intel cards can still be reported *as* an AMD card, and GPU acceleration was seen working that way on an Intel laptop (slower than CPU mode there).
+
+Vulkan layer
+
+- Only AMD target identities are accepted; an Intel target is refused by the parser and the mapper.
+
+Docs
+
+- README *Status* names the current release and points to the release page for size and checksum (the 0.2.0 AppImage shipped with the 0.1.3 values in its bundled README), the test command includes `PYTHONPATH=src`, and requirements no longer list NetworkManager.
+- Packaging notes, the distro matrix, third-party notices (mingw-w64 runtime and libgcc in the USB shim) and PROGRESS.md corrected where they contradicted the published releases or newer evidence, and now record the laser-mode Wi-Fi scans completed on 0.1.3 and that scanning over USB works on the POP 4.
+
 ## 0.2.0 — 2026-12-07
 
 Launcher
