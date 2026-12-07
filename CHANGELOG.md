@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+Launcher
+
+- The *Test* report no longer pushes section 4 off the bottom of the window. The GPU section keeps room for the report, and the window opens at the height its content needs (it previously cut off the bottom on some displays). The window is never resized after it opens, so it does not jump on desktops that re-place resized windows.
+
 ## 0.1.3 — 2026-11-06
 
 Launcher

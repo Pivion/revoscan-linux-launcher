@@ -194,5 +194,46 @@ class MappingStatusTests(unittest.TestCase):
             self.assertEqual(launcher.mapping_status.get(), "Ready.")
 
 
+class FakeSizingRoot:
+    def __init__(self, required=850, screen=1440):
+        self.required, self.screen = required, screen
+        self.geometries = []
+
+    def update_idletasks(self):
+        pass
+
+    def winfo_reqheight(self):
+        return self.required
+
+    def winfo_screenheight(self):
+        return self.screen
+
+    def geometry(self, spec):
+        self.geometries.append(spec)
+
+
+class WindowSizeTests(unittest.TestCase):
+    def test_initial_height_fits_content_within_the_screen(self):
+        from revoscan_launcher.gui import initial_height
+
+        self.assertEqual(initial_height(required=850, screen=1440), 850)
+        # Never taller than the screen minus a margin for panels/decorations.
+        self.assertEqual(initial_height(required=1200, screen=1080), 1000)
+
+    def test_mapping_status_area_reserves_whole_lines(self):
+        from revoscan_launcher.gui import MAPPING_STATUS_LINES, reserved_height
+
+        self.assertGreaterEqual(MAPPING_STATUS_LINES, 6)  # a typical Test report
+        self.assertEqual(reserved_height(linespace=17, lines=7), 119)
+
+    def test_window_is_sized_once_to_its_content(self):
+        launcher = Launcher.__new__(Launcher)
+        launcher.root = FakeSizingRoot(required=905, screen=1440)
+        launcher._size_to_content()
+        # Size only, no position: the window manager places the window, and
+        # nothing resizes it after it is shown.
+        self.assertEqual(launcher.root.geometries, ["780x905"])
+
+
 if __name__ == "__main__":
     unittest.main()
