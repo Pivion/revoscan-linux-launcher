@@ -1,4 +1,4 @@
-# Revo Scan on Linux
+# RevoScan Linux Launcher
 
 An unofficial launcher that runs Revopoint's Windows **Revo Scan 6** on Linux. Wine is built in, so you don't need to install or configure it.
 

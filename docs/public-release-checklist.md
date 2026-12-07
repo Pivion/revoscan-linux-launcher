@@ -13,3 +13,4 @@
 - [ ] Real GPU and POP 4 scan/fusion/export tested; otherwise mark those features unverified.
 - [ ] Run `scripts/audit-public-artifact.py` against the AppDir and release file.
 - [ ] Review `git status --short`; verify no files under `local/` are tracked.
+- [ ] Release title and the first line of the release notes read `RevoScan Linux Launcher <version>` (matching the README header and AppImage name), not "Revo Scan on Linux".
