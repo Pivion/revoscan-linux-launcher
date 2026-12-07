@@ -30,7 +30,7 @@ Not affiliated with, endorsed by, or supported by Revopoint.
 
 **Updating Revo Scan.** Once it is installed, section 1 shows the installed version. *Check for update* compares it with the version Revopoint lists and offers the download; *Update from file…* runs an installer you already have. Close Revo Scan first and complete the installer's prompts yourself.
 
-Your Revo Scan installation and settings live in `~/.local/share/revoscan-linux-launcher`. *Open data folder* takes you there.
+Your Revo Scan installation and settings live in `~/.local/share/revoscan-linux-launcher`. *Open data folder* takes you there. The launcher's own choices (the USB box, the *Report GPU as* box and its target) are remembered in `~/.config/revoscan-linux-launcher/settings.json`; delete that file to reset them.
 
 ## Connecting by USB cable (experimental)
 
@@ -71,7 +71,7 @@ The launcher, its AppImage and this repository contain **no Revopoint software**
 
 ## Status
 
-Latest release: **0.2.1** (preview) — `RevoScan-Linux-Launcher-0.2.1-x86_64.AppImage`. Its size and SHA-256 are in `SHA256SUMS` on the [release page](https://github.com/Pivion/revoscan-linux-launcher/releases).
+Latest release: **0.2.2** (preview) — `RevoScan-Linux-Launcher-0.2.2-x86_64.AppImage`. Its size and SHA-256 are in `SHA256SUMS` on the [release page](https://github.com/Pivion/revoscan-linux-launcher/releases).
 
 Built on Ubuntu 22.04 (glibc 2.35) with Wine 11.0 Staging, the Vulkan mapping layer and the USB capture bridge; contains no Revopoint software. Passed the public-payload audit, a containerised GUI smoke test, and `--check-wine` / `--vulkan-check` on a Fedora host. Scanning has been done on three machines: a Fedora desktop with AMD graphics (laser-mode scans over Wi-Fi through fusion and meshing on 0.1.3, scans over USB on 0.2.0), a Fedora laptop with Intel graphics, and a contributor's NVIDIA system. Most distros are still untested — see [PROGRESS.md](PROGRESS.md) and [docs/cross-distro-matrix.md](docs/cross-distro-matrix.md).
 

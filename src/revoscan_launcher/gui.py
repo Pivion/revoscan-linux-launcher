@@ -32,6 +32,7 @@ from .network import (
     parse_subnets,
     scanner_subnets,
 )
+from . import settings as launcher_settings
 from .usb_runtime import (
     install_mf_shim,
     install_udev_rule,
@@ -156,8 +157,10 @@ class Launcher:
         self.target_key = tk.StringVar(value=DEFAULT_TARGET_KEY)
         self.status = tk.StringVar(value="Choose the Revo Scan installer to begin.")
         self._busy = False
+        self.settings_path = launcher_settings.default_path()
 
         self._build_ui()
+        self._restore_settings()
         self.refresh_adapters()
         # The firewall probe runs only when the user asks for it: firewalld
         # queries go through polkit and can prompt for a password, which must
@@ -252,7 +255,9 @@ class Launcher:
         usb_row = ttk.Frame(scan_box)
         usb_row.pack(fill="x", pady=(6, 0))
         self.usb_enabled = tk.BooleanVar(value=False)
-        ttk.Checkbutton(usb_row, text="Connect by USB", variable=self.usb_enabled).pack(side="left")
+        ttk.Checkbutton(
+            usb_row, text="Connect by USB", variable=self.usb_enabled, command=self._save_settings
+        ).pack(side="left")
         self.usb_button = ttk.Button(usb_row, text="Allow USB access", command=self.allow_usb)
         self.usb_button.pack(side="left", padx=(16, 8))
         ttk.Button(usb_row, text="Check USB", command=self.refresh_usb_status).pack(side="left")
@@ -277,7 +282,7 @@ class Launcher:
             target_row,
             text="Report GPU as:",
             variable=self.mapping_enabled,
-            command=self._update_mapping_controls,
+            command=self._mapping_toggled,
         ).pack(side="left")
         self.target_combo = ttk.Combobox(
             target_row,
@@ -287,6 +292,7 @@ class Launcher:
             width=28,
         )
         self.target_combo.pack(side="left", padx=8)
+        self.target_combo.bind("<<ComboboxSelected>>", lambda _event: self._save_settings())
         self.target_combo.configure(values=tuple(t.name for t in AMD_TARGETS.values()))
         self._target_by_name = {t.name: t for t in AMD_TARGETS.values()}
         self.target_combo.set(AMD_TARGETS[DEFAULT_TARGET_KEY].name)
@@ -491,6 +497,28 @@ class Launcher:
     def _firewall_allow_done(self, messages: list[str]) -> None:
         self.firewall_button.configure(state="normal")
         self.firewall_status.set(" ".join(messages))
+
+    def _mapping_toggled(self) -> None:
+        self._update_mapping_controls()
+        self._save_settings()
+
+    def _save_settings(self) -> None:
+        """Remember the USB box, the GPU box and its target for the next start."""
+        target = self._target_by_name.get(self.target_combo.get())
+        launcher_settings.save(
+            self.settings_path,
+            launcher_settings.Settings(
+                usb_enabled=bool(self.usb_enabled.get()),
+                mapping_enabled=bool(self.mapping_enabled.get()),
+                target_key=target.key if target else DEFAULT_TARGET_KEY,
+            ),
+        )
+
+    def _restore_settings(self) -> None:
+        saved = launcher_settings.load(self.settings_path)
+        self.usb_enabled.set(saved.usb_enabled)
+        self.mapping_enabled.set(saved.mapping_enabled)
+        self.target_combo.set(AMD_TARGETS[saved.target_key].name)
 
     def refresh_usb_status(self) -> None:
         self.usb_status.set(usb_access_report().describe())

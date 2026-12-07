@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2 — 2026-12-07
+
+Launcher
+
+- The launcher remembers your last choices between runs: the *Connect by USB* box, the *Report GPU as* box and its target. They are stored in `~/.config/revoscan-linux-launcher/settings.json`. A first start, or a missing or unreadable file, still means everything off.
+
 ## 0.2.1 — 2026-12-07
 
 Launcher

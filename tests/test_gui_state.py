@@ -497,6 +497,49 @@ class UnmappedLaunchTests(unittest.TestCase):
             self.assertIn("real GPU", launcher.mapping_status.get())
 
 
+class RememberedSettingsTests(unittest.TestCase):
+    def _launcher(self, temp):
+        from revoscan_launcher.gpu import AMD_TARGETS
+
+        launcher = Launcher.__new__(Launcher)
+        launcher.settings_path = Path(temp) / "settings.json"
+        launcher.usb_enabled = FakeVar(False)
+        launcher.mapping_enabled = FakeVar(False)
+        launcher._target_by_name = {t.name: t for t in AMD_TARGETS.values()}
+        launcher.target_combo = FakeCombo(text=AMD_TARGETS["rx-6750-gre"].name)
+        return launcher
+
+    def test_choices_are_saved_and_restored_on_the_next_start(self):
+        from revoscan_launcher import settings
+        from revoscan_launcher.gpu import AMD_TARGETS
+
+        with tempfile.TemporaryDirectory() as temp:
+            first = self._launcher(temp)
+            first.usb_enabled.set(True)
+            first.mapping_enabled.set(True)
+            first.target_combo.text = AMD_TARGETS["rx-7700-xt"].name
+            first._save_settings()
+            self.assertEqual(
+                settings.load(first.settings_path),
+                settings.Settings(usb_enabled=True, mapping_enabled=True, target_key="rx-7700-xt"),
+            )
+
+            second = self._launcher(temp)
+            second.target_combo.set = lambda name: setattr(second.target_combo, "text", name)
+            second._restore_settings()
+            self.assertTrue(second.usb_enabled.get())
+            self.assertTrue(second.mapping_enabled.get())
+            self.assertEqual(second.target_combo.get(), AMD_TARGETS["rx-7700-xt"].name)
+
+    def test_first_start_keeps_everything_off(self):
+        with tempfile.TemporaryDirectory() as temp:
+            launcher = self._launcher(temp)
+            launcher.target_combo.set = lambda name: setattr(launcher.target_combo, "text", name)
+            launcher._restore_settings()
+            self.assertFalse(launcher.usb_enabled.get())
+            self.assertFalse(launcher.mapping_enabled.get())
+
+
 class WindowTitleTests(unittest.TestCase):
     def test_window_title_matches_the_project_name(self):
         from revoscan_launcher.gui import WINDOW_TITLE
