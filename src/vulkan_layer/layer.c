@@ -17,7 +17,10 @@ static PFN_vkGetDeviceProcAddr g_next_gdpa;
 static PFN_vkGetPhysicalDeviceProperties g_next_props;
 static PFN_vkGetPhysicalDeviceProperties2 g_next_props2;
 static PFN_vkGetPhysicalDeviceProperties2KHR g_next_props2_khr;
+static PFN_vkEnumeratePhysicalDevices g_next_enum;
+static PFN_vkEnumeratePhysicalDeviceGroups g_next_enum_groups;
 static VkInstance g_instance;
+static int g_hiding_logged;
 static GpuMap g_mapping;
 static int g_mapping_loaded;
 
@@ -78,6 +81,107 @@ static VKAPI_ATTR void VKAPI_CALL layer_get_properties2(
 static VKAPI_ATTR void VKAPI_CALL layer_get_properties2_khr(
     VkPhysicalDevice physicalDevice, VkPhysicalDeviceProperties2KHR *pProperties) {
     layer_get_properties2(physicalDevice, (VkPhysicalDeviceProperties2 *)pProperties);
+}
+
+/* Most devices a single instance is expected to expose; beyond this the layer
+ * stops filtering rather than guess. Matches VK_MAX_DEVICE_GROUP_SIZE. */
+#define MAX_ENUMERATED_DEVICES 32u
+
+/* Fills visible[] with the devices that stay visible while a mapping is
+ * active. Returns 0 when the layer must not filter (no mapping, enumeration
+ * failed, or nothing would be hidden); the caller then passes through. */
+static int visible_devices(VkInstance instance, VkPhysicalDevice *visible, uint32_t *visible_count) {
+    if (!g_mapping.enabled || !g_next_enum || !g_next_props) return 0;
+    VkPhysicalDevice all[MAX_ENUMERATED_DEVICES];
+    uint32_t total = MAX_ENUMERATED_DEVICES;
+    if (g_next_enum(instance, &total, all) != VK_SUCCESS || total == 0) return 0;
+
+    GpuDeviceId ids[MAX_ENUMERATED_DEVICES];
+    uint32_t keep[MAX_ENUMERATED_DEVICES];
+    for (uint32_t i = 0; i < total; ++i) {
+        VkPhysicalDeviceProperties properties;
+        memset(&properties, 0, sizeof(properties));
+        g_next_props(all[i], &properties);
+        ids[i].vendor_id = properties.vendorID;
+        ids[i].device_id = properties.deviceID;
+    }
+    uint32_t kept = select_mapped_devices(ids, total, &g_mapping, keep);
+    if (kept == total) return 0;
+    for (uint32_t i = 0; i < kept; ++i) visible[i] = all[keep[i]];
+    *visible_count = kept;
+    if (!g_hiding_logged) {
+        g_hiding_logged = 1;
+        fprintf(stderr,
+                "[revoscan-gpu-map] hiding %u other Vulkan device(s); only %04x:%04x stays visible\n",
+                total - kept, g_mapping.source_vendor_id, g_mapping.source_device_id);
+    }
+    return 1;
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL layer_enumerate_physical_devices(
+    VkInstance instance, uint32_t *pPhysicalDeviceCount, VkPhysicalDevice *pPhysicalDevices) {
+    if (!g_next_enum) return VK_ERROR_INITIALIZATION_FAILED;
+    VkPhysicalDevice visible[MAX_ENUMERATED_DEVICES];
+    uint32_t visible_count = 0;
+    if (!pPhysicalDeviceCount || !visible_devices(instance, visible, &visible_count))
+        return g_next_enum(instance, pPhysicalDeviceCount, pPhysicalDevices);
+    if (!pPhysicalDevices) {
+        *pPhysicalDeviceCount = visible_count;
+        return VK_SUCCESS;
+    }
+    uint32_t written = *pPhysicalDeviceCount < visible_count ? *pPhysicalDeviceCount : visible_count;
+    memcpy(pPhysicalDevices, visible, written * sizeof(visible[0]));
+    *pPhysicalDeviceCount = written;
+    return written < visible_count ? VK_INCOMPLETE : VK_SUCCESS;
+}
+
+/* Device groups must agree with vkEnumeratePhysicalDevices: Wine rejects a
+ * group that names a device it did not enumerate. */
+static VKAPI_ATTR VkResult VKAPI_CALL layer_enumerate_physical_device_groups(
+    VkInstance instance, uint32_t *pGroupCount, VkPhysicalDeviceGroupProperties *pGroups) {
+    if (!g_next_enum_groups) return VK_ERROR_INITIALIZATION_FAILED;
+    VkPhysicalDevice visible[MAX_ENUMERATED_DEVICES];
+    uint32_t visible_count = 0;
+    if (!pGroupCount || !visible_devices(instance, visible, &visible_count))
+        return g_next_enum_groups(instance, pGroupCount, pGroups);
+
+    VkPhysicalDeviceGroupProperties all[MAX_ENUMERATED_DEVICES];
+    uint32_t total = MAX_ENUMERATED_DEVICES;
+    memset(all, 0, sizeof(all));
+    for (uint32_t i = 0; i < total; ++i)
+        all[i].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GROUP_PROPERTIES;
+    if (g_next_enum_groups(instance, &total, all) != VK_SUCCESS)
+        return g_next_enum_groups(instance, pGroupCount, pGroups);
+
+    /* Drop hidden devices from each group, then drop groups left empty. */
+    uint32_t kept_groups = 0;
+    for (uint32_t i = 0; i < total; ++i) {
+        uint32_t members = 0;
+        for (uint32_t j = 0; j < all[i].physicalDeviceCount; ++j) {
+            for (uint32_t k = 0; k < visible_count; ++k) {
+                if (all[i].physicalDevices[j] == visible[k]) {
+                    all[i].physicalDevices[members++] = all[i].physicalDevices[j];
+                    break;
+                }
+            }
+        }
+        if (members == 0) continue;
+        all[i].physicalDeviceCount = members;
+        all[kept_groups++] = all[i];
+    }
+    if (!pGroups) {
+        *pGroupCount = kept_groups;
+        return VK_SUCCESS;
+    }
+    uint32_t written = *pGroupCount < kept_groups ? *pGroupCount : kept_groups;
+    for (uint32_t i = 0; i < written; ++i) {
+        /* Keep the caller's sType/pNext; fill in only the group contents. */
+        pGroups[i].physicalDeviceCount = all[i].physicalDeviceCount;
+        memcpy(pGroups[i].physicalDevices, all[i].physicalDevices, sizeof(all[i].physicalDevices));
+        pGroups[i].subsetAllocation = all[i].subsetAllocation;
+    }
+    *pGroupCount = written;
+    return written < kept_groups ? VK_INCOMPLETE : VK_SUCCESS;
 }
 
 static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL layer_get_physdev_proc_addr(
@@ -164,6 +268,13 @@ static VKAPI_ATTR VkResult VKAPI_CALL layer_create_instance(
             g_next_gipa(g_instance, "vkGetPhysicalDeviceProperties2");
         g_next_props2_khr = (PFN_vkGetPhysicalDeviceProperties2KHR)
             g_next_gipa(g_instance, "vkGetPhysicalDeviceProperties2KHR");
+        g_next_enum = (PFN_vkEnumeratePhysicalDevices)
+            g_next_gipa(g_instance, "vkEnumeratePhysicalDevices");
+        g_next_enum_groups = (PFN_vkEnumeratePhysicalDeviceGroups)
+            g_next_gipa(g_instance, "vkEnumeratePhysicalDeviceGroups");
+        if (!g_next_enum_groups)
+            g_next_enum_groups = (PFN_vkEnumeratePhysicalDeviceGroups)
+                g_next_gipa(g_instance, "vkEnumeratePhysicalDeviceGroupsKHR");
     }
     return result;
 }
@@ -177,6 +288,11 @@ LAYER_EXPORT VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL vkGetInstanceProcAddr(
         return (PFN_vkVoidFunction)layer_create_device;
     if (strcmp(pName, "vkGetDeviceProcAddr") == 0)
         return (PFN_vkVoidFunction)layer_get_device_proc_addr;
+    if (strcmp(pName, "vkEnumeratePhysicalDevices") == 0)
+        return (PFN_vkVoidFunction)layer_enumerate_physical_devices;
+    if (strcmp(pName, "vkEnumeratePhysicalDeviceGroups") == 0 ||
+        strcmp(pName, "vkEnumeratePhysicalDeviceGroupsKHR") == 0)
+        return (PFN_vkVoidFunction)layer_enumerate_physical_device_groups;
     if (strcmp(pName, "vkGetPhysicalDeviceProperties") == 0)
         return (PFN_vkVoidFunction)layer_get_properties;
     if (strcmp(pName, "vkGetPhysicalDeviceProperties2") == 0)

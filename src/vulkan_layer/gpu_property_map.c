@@ -19,3 +19,21 @@ int apply_gpu_map(VkPhysicalDeviceProperties *properties, const GpuMap *mapping)
     snprintf(properties->deviceName, sizeof(properties->deviceName), "%s", mapping->target_name);
     return 1;
 }
+
+uint32_t select_mapped_devices(const GpuDeviceId *devices, uint32_t count,
+                               const GpuMap *mapping, uint32_t *keep) {
+    if (!devices || !keep) return 0;
+    uint32_t kept = 0;
+    if (mapping && mapping->enabled) {
+        for (uint32_t i = 0; i < count; ++i) {
+            if (devices[i].vendor_id == mapping->source_vendor_id &&
+                devices[i].device_id == mapping->source_device_id)
+                keep[kept++] = i;
+        }
+    }
+    if (kept == 0) {
+        for (uint32_t i = 0; i < count; ++i) keep[i] = i;
+        kept = count;
+    }
+    return kept;
+}

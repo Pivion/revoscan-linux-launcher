@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.3-rc1 — 2026-12-08 (pre-release for testing)
+
+Vulkan layer
+
+- Laptops with two GPUs (issue #3): Revo Scan only looks at the first Vulkan device, so on an Intel + NVIDIA laptop *Report GPU as* had no effect when the chosen card was not first. While a card is being reported as another, the layer now shows Revo Scan only that card and hides the others. If the chosen card is not found, nothing is hidden. Checked on an Intel machine with a second (software) Vulkan device; not yet confirmed on a hybrid laptop.
+
+Launcher
+
+- **Test** no longer passes when the reported card exists but is not the first Vulkan device; it names the adapter that is in front of it.
+
 ## 0.2.2 — 2026-12-07
 
 Launcher

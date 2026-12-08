@@ -89,5 +89,32 @@ int main(void) {
     assert(parse_gpu_map("8086", "7d55", "10de", "NVIDIA", "2684", &parsed) == 0);
     assert(parse_gpu_map("8086", "7d55", "1002", "", "7480", &parsed) == 0);
     assert(parse_gpu_map("8086", "7d55", "1002", "AMD Radeon RX 7700 XT", "oops", &parsed) == 0);
+    /* Hybrid laptops: Revo Scan only looks at Vulkan device 0, so an active
+       mapping keeps the selected source adapter and hides the others. */
+    {
+        GpuMap hybrid = {0};
+        assert(parse_gpu_map("10de", "2520", "1002", "AMD Radeon RX 7700 XT", "7480", &hybrid) == 1);
+        GpuDeviceId intel_first[2] = {{0x8086, 0x9a60}, {0x10de, 0x2520}};
+        uint32_t keep[3] = {99, 99, 99};
+        assert(select_mapped_devices(intel_first, 2, &hybrid, keep) == 1);
+        assert(keep[0] == 1);
+
+        /* Stale selection: nothing matches, so nothing is hidden. */
+        GpuDeviceId no_match[2] = {{0x8086, 0x9a60}, {0x1002, 0x1900}};
+        assert(select_mapped_devices(no_match, 2, &hybrid, keep) == 2);
+        assert(keep[0] == 0 && keep[1] == 1);
+
+        /* Two identical cards both stay, in their original order. */
+        GpuDeviceId twins[3] = {{0x10de, 0x2520}, {0x8086, 0x9a60}, {0x10de, 0x2520}};
+        assert(select_mapped_devices(twins, 3, &hybrid, keep) == 2);
+        assert(keep[0] == 0 && keep[1] == 2);
+
+        /* No mapping: every device stays visible. */
+        hybrid.enabled = 0;
+        assert(select_mapped_devices(intel_first, 2, &hybrid, keep) == 2);
+        assert(keep[0] == 0 && keep[1] == 1);
+        assert(select_mapped_devices(intel_first, 2, NULL, keep) == 2);
+        assert(select_mapped_devices(NULL, 0, &hybrid, keep) == 0);
+    }
     return 0;
 }

@@ -81,6 +81,34 @@ class VulkanCheckTests(unittest.TestCase):
         self.assertEqual(ran.call_args.kwargs["env"]["REVOSCAN_MAP_TARGET_VENDOR"], "1002")
         self.assertIn("Mapping target requested: AMD Radeon RX 6750 GRE", output.getvalue())
 
+    def test_vulkan_check_warns_when_the_mapped_card_is_not_device_zero(self):
+        """Revo Scan only reads Vulkan device 0 (issue #3, hybrid laptops)."""
+        from types import SimpleNamespace
+
+        from revoscan_launcher.entrypoint import check_vulkan_identity
+        from revoscan_launcher.gpu import AMD_TARGETS, GpuAdapter
+
+        nvidia = GpuAdapter.from_pci("0x10de", "0x2520", "NVIDIA GeForce RTX 3060 Laptop GPU")
+        summary = SimpleNamespace(
+            returncode=0,
+            stdout=(
+                "GPU0:\n\tvendorID = 0x8086\n\tdeviceID = 0x9a60\n"
+                "\tdeviceName = Intel(R) UHD Graphics (TGL GT1)\n"
+                "GPU1:\n\tvendorID = 0x1002\n\tdeviceID = 0x7480\n"
+                "\tdeviceName = AMD Radeon RX 7700 XT\n"
+            ),
+        )
+        output = StringIO()
+        with patch("shutil.which", return_value="/usr/bin/vulkaninfo"), patch(
+            "revoscan_launcher.entrypoint.subprocess.run", return_value=summary
+        ):
+            check_vulkan_identity(output, source=nvidia, target=AMD_TARGETS["rx-7700-xt"])
+        text = output.getvalue()
+        self.assertNotIn("Mapping applied", text)
+        self.assertIn("WARNING", text)
+        self.assertIn("not the first Vulkan device", text)
+        self.assertIn("Intel(R) UHD Graphics (TGL GT1)", text)
+
 
 if __name__ == "__main__":
     unittest.main()

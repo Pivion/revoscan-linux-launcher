@@ -116,13 +116,28 @@ def check_vulkan_identity(
     for line in summary.splitlines():
         if "vendorID" in line or "deviceID" in line or "deviceName" in line:
             print(line.strip(), file=output)
-    applied = any(
-        f"0x{target.vendor_id:04x}" in line and "vendorID" in line
+    # Revo Scan only inspects Vulkan device 0, so the mapped card has to be
+    # first; a target further down the list is never looked at.
+    vendors = [line for line in summary.splitlines() if "vendorID" in line]
+    names = [
+        line.split("=", 1)[1].strip()
         for line in summary.splitlines()
-    )
+        if "deviceName" in line and "=" in line
+    ]
+    target_vendor = f"0x{target.vendor_id:04x}"
+    applied = bool(vendors) and target_vendor in vendors[0]
+    mapped_elsewhere = not applied and any(target_vendor in line for line in vendors[1:])
     print(f"Mapping target requested: {target.name}", file=output)
     if applied:
         print("Mapping applied: the reported identity is the mapped target.", file=output)
+    elif mapped_elsewhere:
+        first = names[0] if names else "another adapter"
+        print(
+            f"WARNING: the mapped card is not the first Vulkan device ({first} is). "
+            "Revo Scan only checks the first one, so GPU acceleration will stay off. "
+            "Update the launcher, or hide the other adapter from Vulkan.",
+            file=output,
+        )
     else:
         print(
             "WARNING: mapping did not apply. Check that the Vulkan layer manifest is "

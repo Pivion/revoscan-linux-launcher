@@ -44,7 +44,7 @@ With the box unticked nothing is changed, and the bridge file the launcher puts 
 
 Open section 3, tick **Report GPU as**, choose a card from the list (all are AMD, the only kind Revo Scan accepts), press **Test** to see what Revo Scan will be told, then launch.
 
-It has been seen working with AMD and Intel graphics, and by a contributor with NVIDIA. On a slow integrated GPU, Revo Scan's CPU mode can still be the faster choice.
+It has been seen working with AMD and Intel graphics, and by a contributor with NVIDIA. On a laptop with two GPUs, pick the one you want Revo Scan to use under *Your GPU*; while the box is ticked Revo Scan is shown only that one. On a slow integrated GPU, Revo Scan's CPU mode can still be the faster choice.
 
 Reporting a different card changes only what Revo Scan is told about your GPU. It does not add memory, speed or features, and it can cause instability. With the box unticked, Revo Scan is shown your real GPU.
 
