@@ -20,8 +20,8 @@ Everything else is as in 0.2.2.
 
 **Included**
 
-`RevoScan-Linux-Launcher-0.2.3rc1-x86_64.AppImage` — SIZE_BYTES bytes
-SHA-256 `SHA256_VALUE`
+`RevoScan-Linux-Launcher-0.2.3rc1-x86_64.AppImage` — 412,170,744 bytes
+SHA-256 `9e621cb931123f7ffbf3ecf7a54daa7af4c29d871191b16655bb1ef3b95f12f4`
 
 Contains Wine 11.0 Staging, the launcher, its Python/Tk runtime, bundled CA roots, the open-source Vulkan mapping layer and the launcher's own Media Foundation capture shim — no Revopoint software, installer, prefix, licence data or scans.
 
