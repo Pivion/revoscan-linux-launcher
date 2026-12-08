@@ -334,7 +334,7 @@ class Launcher:
         self.scale_combo.bind("<<ComboboxSelected>>", lambda _event: self._save_settings())
         ttk.Label(
             scale_row,
-            text="If Revo Scan looks too small or too large. Applies at the next launch.",
+            text="If it looks too small or too large. Applies at the next launch.",
             foreground="#555555",
         ).pack(side="left")
         run_row = ttk.Frame(run_box)
