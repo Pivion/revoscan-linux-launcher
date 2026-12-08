@@ -30,7 +30,7 @@ Not affiliated with, endorsed by, or supported by Revopoint.
 
 **Updating Revo Scan.** Once it is installed, section 1 shows the installed version. *Check for update* compares it with the version Revopoint lists and offers the download; *Update from file…* runs an installer you already have. Close Revo Scan first and complete the installer's prompts yourself.
 
-Your Revo Scan installation and settings live in `~/.local/share/revoscan-linux-launcher`. *Open data folder* takes you there. The launcher's own choices (the USB box, the *Report GPU as* box and its target) are remembered in `~/.config/revoscan-linux-launcher/settings.json`; delete that file to reset them.
+Your Revo Scan installation and settings live in `~/.local/share/revoscan-linux-launcher`. *Open data folder* takes you there. The launcher's own choices (the USB box, the *Report GPU as* box and its target, and the *Revo Scan size*) are remembered in `~/.config/revoscan-linux-launcher/settings.json`; delete that file to reset them.
 
 ## Connecting by USB cable (experimental)
 
@@ -49,6 +49,10 @@ It has been seen working with AMD and Intel graphics, and by a contributor with 
 Reporting a different card changes only what Revo Scan is told about your GPU. It does not add memory, speed or features, and it can cause instability. With the box unticked, Revo Scan is shown your real GPU.
 
 **NVIDIA cards (experimental).** Under Wine, Revo Scan can't use NVIDIA's CUDA acceleration, so with an NVIDIA card *GPU acceleration* is greyed out ("no compatible graphics found"). Reporting the card as an AMD card lets Revo Scan use it through its Vulkan path instead. This has been tested on a GeForce RTX 3090 with marker-based laser scans, fusion and meshing; other scan modes, AI foreground segmentation and other cards are untested.
+
+## If Revo Scan looks too small or too large
+
+In section 4, pick a **Revo Scan size** and launch again. On a 4K screen at 100% desktop scaling, 200% is a good start. If your desktop already scales that screen (for example GNOME at 150% or more), try 100%. *Leave as it is* changes nothing.
 
 ## If something goes wrong
 

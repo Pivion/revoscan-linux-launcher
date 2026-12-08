@@ -174,6 +174,48 @@ class WineGpuOverrideTests(unittest.TestCase):
         self.assertIn("renderer=vulkan: ok", report)
 
 
+class DisplayScaleTests(unittest.TestCase):
+    def test_scale_writes_wine_logpixels(self):
+        from revoscan_launcher.runtime import set_wine_display_scale
+
+        calls = []
+
+        def fake_reg(wine, env, args):
+            calls.append(args)
+            return True, "ok"
+
+        with patch("revoscan_launcher.runtime._wine_reg", side_effect=fake_reg):
+            report = set_wine_display_scale(Path("/wine"), {}, 200)
+        self.assertEqual(
+            calls,
+            [["add", "HKCU\\Control Panel\\Desktop", "/v", "LogPixels", "/t", "REG_DWORD", "/d", "192", "/f"]],
+        )
+        self.assertEqual(report, ["display scale 200% (96 dpi x 2.00 = 192): ok"])
+
+    def test_scale_percentages_map_to_windows_dpi(self):
+        from revoscan_launcher.runtime import scale_to_dpi
+
+        self.assertEqual(
+            [scale_to_dpi(p) for p in (100, 125, 150, 175, 200)], [96, 120, 144, 168, 192]
+        )
+
+    def test_unchanged_scale_touches_nothing(self):
+        from revoscan_launcher.runtime import set_wine_display_scale
+
+        with patch("revoscan_launcher.runtime._wine_reg") as reg:
+            self.assertEqual(set_wine_display_scale(Path("/wine"), {}, 0), [])
+            # Anything outside the offered choices is refused, not written.
+            self.assertEqual(set_wine_display_scale(Path("/wine"), {}, 1000), [])
+        reg.assert_not_called()
+
+    def test_failed_write_is_reported(self):
+        from revoscan_launcher.runtime import set_wine_display_scale
+
+        with patch("revoscan_launcher.runtime._wine_reg", return_value=(False, "boom")):
+            report = set_wine_display_scale(Path("/wine"), {}, 150)
+        self.assertIn("FAILED boom", report[0])
+
+
 class InstalledVersionTests(unittest.TestCase):
     def _exe(self, root: Path, payload: bytes) -> Path:
         exe = installed_executable(root)

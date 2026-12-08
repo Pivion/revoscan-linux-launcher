@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 
 from .gpu import GpuAdapter, GpuTarget, build_mapping_environment
+from .settings import DISPLAY_SCALES
 
 LAYER_NAME = "VK_LAYER_REVOSCAN_LINUX_GPU_MAP"
 LAYER_LIBRARY = "librevoscan_gpu_map.so"
@@ -161,6 +162,35 @@ def use_physical_gpu_identity(prefix: Path, wine: Path, env: dict[str, str]) -> 
         ok, message = _wine_reg(wine, env, ["delete", _D3D_KEY, "/v", value, "/f"])
         report.append(f"{value}: {'cleared' if ok else message or 'absent'}")
     return report
+
+
+_DESKTOP_KEY = "HKCU\\Control Panel\\Desktop"
+
+
+def scale_to_dpi(percent: int) -> int:
+    """Windows DPI for a scale percentage: 100% is 96 dpi."""
+    return round(96 * percent / 100)
+
+
+def set_wine_display_scale(wine: Path, env: dict[str, str], percent: int) -> list[str]:
+    """Set the size Wine draws Revo Scan at (its ``LogPixels`` DPI).
+
+    Wine does not follow the desktop's scale factor, so on a HiDPI screen Revo
+    Scan can come out tiny (or, where Xwayland already upscales, too large).
+    The right value depends on the monitor and the desktop's own scaling, so
+    it is the user's choice; 0 means the launcher writes nothing.
+    """
+    if percent not in DISPLAY_SCALES:
+        return []
+    dpi = scale_to_dpi(percent)
+    ok, message = _wine_reg(
+        wine, env,
+        ["add", _DESKTOP_KEY, "/v", "LogPixels", "/t", "REG_DWORD", "/d", str(dpi), "/f"],
+    )
+    return [
+        f"display scale {percent}% (96 dpi x {percent / 100:.2f} = {dpi}): "
+        f"{'ok' if ok else 'FAILED ' + message}"
+    ]
 
 
 _PRODUCT_VERSION = re.compile(

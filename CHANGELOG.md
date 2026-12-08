@@ -9,6 +9,7 @@ Vulkan layer
 Launcher
 
 - **Test** no longer passes when the reported card exists but is not the first Vulkan device; it names the adapter that is in front of it.
+- New **Revo Scan size** choice in section 4 (issue #3): 100% to 200%, for screens where Revo Scan comes out too small or too large. Wine does not follow the desktop's scale factor, and the right value depends on the monitor, so it is a manual choice. It sets Wine's DPI (`LogPixels`) at the next launch and is remembered. The default, *Leave as it is*, writes nothing; choose 100% to go back to Wine's normal size.
 
 ## 0.2.2 — 2026-12-07
 

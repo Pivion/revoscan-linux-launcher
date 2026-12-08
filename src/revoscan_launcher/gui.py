@@ -46,12 +46,16 @@ from .runtime import (
     installed_executable,
     mapping_layer_dir,
     sanitize_bluetooth,
+    set_wine_display_scale,
     set_wine_gpu_override,
     use_physical_gpu_identity,
 )
 
 
 WINDOW_TITLE = "RevoScan Linux Launcher"
+# 0 writes nothing, so a size the user set in winecfg is kept; 100% is the way
+# back to Wine's own default.
+SCALE_LABELS = {0: "Leave as it is", **{p: f"{p}%" for p in launcher_settings.DISPLAY_SCALES}}
 FONT = "Sans 10"
 WINDOW_WIDTH = 780
 SCREEN_MARGIN = 80  # Room for panels and window decorations.
@@ -317,8 +321,22 @@ class Launcher:
         status_area.pack_propagate(False)
         ttk.Label(status_area, textvariable=self.mapping_status, wraplength=700).pack(anchor="nw")
 
-        run_box = ttk.LabelFrame(outer, text="4 · Data folder", padding=12)
+        run_box = ttk.LabelFrame(outer, text="4 · Display and data", padding=12)
         run_box.pack(fill="x", pady=(0, 12))
+        scale_row = ttk.Frame(run_box)
+        scale_row.pack(fill="x", pady=(0, 8))
+        ttk.Label(scale_row, text="Revo Scan size:").pack(side="left")
+        self.scale_combo = ttk.Combobox(
+            scale_row, state="readonly", width=16, values=tuple(SCALE_LABELS.values())
+        )
+        self.scale_combo.pack(side="left", padx=8)
+        self.scale_combo.set(SCALE_LABELS[0])
+        self.scale_combo.bind("<<ComboboxSelected>>", lambda _event: self._save_settings())
+        ttk.Label(
+            scale_row,
+            text="If Revo Scan looks too small or too large. Applies at the next launch.",
+            foreground="#555555",
+        ).pack(side="left")
         run_row = ttk.Frame(run_box)
         run_row.pack(fill="x")
         ttk.Button(run_row, text="Open data folder", command=self.open_prefix).pack(side="right")
@@ -502,8 +520,13 @@ class Launcher:
         self._update_mapping_controls()
         self._save_settings()
 
+    def _selected_scale(self) -> int:
+        """Chosen display scale in percent; 0 leaves Wine's setting alone."""
+        text = self.scale_combo.get()
+        return next((percent for percent, label in SCALE_LABELS.items() if label == text), 0)
+
     def _save_settings(self) -> None:
-        """Remember the USB box, the GPU box and its target for the next start."""
+        """Remember the USB box, the GPU box, its target and the display scale."""
         target = self._target_by_name.get(self.target_combo.get())
         launcher_settings.save(
             self.settings_path,
@@ -511,6 +534,7 @@ class Launcher:
                 usb_enabled=bool(self.usb_enabled.get()),
                 mapping_enabled=bool(self.mapping_enabled.get()),
                 target_key=target.key if target else DEFAULT_TARGET_KEY,
+                display_scale=self._selected_scale(),
             ),
         )
 
@@ -519,6 +543,7 @@ class Launcher:
         self.usb_enabled.set(saved.usb_enabled)
         self.mapping_enabled.set(saved.mapping_enabled)
         self.target_combo.set(AMD_TARGETS[saved.target_key].name)
+        self.scale_combo.set(SCALE_LABELS[saved.display_scale])
 
     def refresh_usb_status(self) -> None:
         self.usb_status.set(usb_access_report().describe())
@@ -739,6 +764,7 @@ class Launcher:
                 # Without this Wine invents an adapter that Revo Scan accepts,
                 # so "off" would still behave like a mapping.
                 use_physical_gpu_identity(self.prefix, wine, env)
+            set_wine_display_scale(wine, env, self._selected_scale())
             subprocess.Popen([str(wine), str(executable)], env=env, cwd=str(executable.parent))
             if target:
                 self.status.set(

@@ -44,6 +44,20 @@ class SettingsTests(unittest.TestCase):
         self.assertFalse(loaded.mapping_enabled)
         self.assertEqual(loaded.target_key, DEFAULT_TARGET_KEY)
 
+    def test_display_scale_is_off_by_default_and_round_trips(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "settings.json"
+            self.assertEqual(settings.load(path).display_scale, 0)  # 0 = leave Wine alone
+            settings.save(path, settings.Settings(display_scale=200))
+            self.assertEqual(settings.load(path).display_scale, 200)
+
+    def test_unsupported_display_scale_is_not_trusted(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "settings.json"
+            for bad in (137, "200", True, -100, 2.0, None):
+                path.write_text(json.dumps({"display_scale": bad}), encoding="utf-8")
+                self.assertEqual(settings.load(path).display_scale, 0, bad)
+
     def test_default_path_follows_xdg_config_home(self):
         self.assertEqual(
             settings.default_path({"XDG_CONFIG_HOME": "/cfg"}),

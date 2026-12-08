@@ -507,7 +507,30 @@ class RememberedSettingsTests(unittest.TestCase):
         launcher.mapping_enabled = FakeVar(False)
         launcher._target_by_name = {t.name: t for t in AMD_TARGETS.values()}
         launcher.target_combo = FakeCombo(text=AMD_TARGETS["rx-6750-gre"].name)
+        launcher.scale_combo = FakeCombo(text="Leave as it is")
+        launcher.scale_combo.set = lambda text: setattr(launcher.scale_combo, "text", text)
         return launcher
+
+    def test_display_scale_is_saved_and_restored(self):
+        from revoscan_launcher import settings
+
+        with tempfile.TemporaryDirectory() as temp:
+            first = self._launcher(temp)
+            first.scale_combo.text = "200%"
+            first._save_settings()
+            self.assertEqual(settings.load(first.settings_path).display_scale, 200)
+
+            second = self._launcher(temp)
+            second.target_combo.set = lambda name: setattr(second.target_combo, "text", name)
+            second._restore_settings()
+            self.assertEqual(second.scale_combo.get(), "200%")
+
+    def test_first_start_leaves_the_display_scale_alone(self):
+        with tempfile.TemporaryDirectory() as temp:
+            launcher = self._launcher(temp)
+            launcher.target_combo.set = lambda name: setattr(launcher.target_combo, "text", name)
+            launcher._restore_settings()
+            self.assertEqual(launcher.scale_combo.get(), "Leave as it is")
 
     def test_choices_are_saved_and_restored_on_the_next_start(self):
         from revoscan_launcher import settings

@@ -1,8 +1,8 @@
 """The launcher's own remembered choices.
 
-Only what the user ticked last time: the USB box, the "Report GPU as" box and
-its target. Nothing here is a default that turns mapping on; a missing,
-unreadable or invalid file means everything off.
+Only what the user chose last time: the USB box, the "Report GPU as" box and
+its target, and the display scale. Nothing here is a default that turns mapping
+on; a missing, unreadable or invalid file means everything off.
 """
 
 from __future__ import annotations
@@ -15,11 +15,17 @@ from pathlib import Path
 from .gpu import AMD_TARGETS, DEFAULT_TARGET_KEY
 
 
+# Percentages offered for Revo Scan's display scale. 0 (not listed) means the
+# launcher leaves Wine's setting alone.
+DISPLAY_SCALES = (100, 125, 150, 175, 200)
+
+
 @dataclass(frozen=True)
 class Settings:
     usb_enabled: bool = False
     mapping_enabled: bool = False
     target_key: str = DEFAULT_TARGET_KEY
+    display_scale: int = 0
 
 
 def default_path(env: dict[str, str] | None = None) -> Path:
@@ -36,10 +42,12 @@ def load(path: Path) -> Settings:
     if not isinstance(data, dict):
         return Settings()
     target = data.get("target_key")
+    scale = data.get("display_scale")
     return Settings(
         usb_enabled=data.get("usb_enabled") is True,
         mapping_enabled=data.get("mapping_enabled") is True,
         target_key=target if isinstance(target, str) and target in AMD_TARGETS else DEFAULT_TARGET_KEY,
+        display_scale=scale if type(scale) is int and scale in DISPLAY_SCALES else 0,
     )
 
 
