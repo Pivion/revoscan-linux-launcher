@@ -145,6 +145,14 @@ Built with `scripts/build-appimage.sh` (rootless podman 5 on CachyOS, `crun`) in
 - On the NVIDIA host: `--check-wine` → `wine-11.0 (Staging)`; `--vulkan-check` selects `10de:2204` and reports "Mapping applied" (the 0.1.3 release prints "No AMD or Intel adapter detected" here).
 - The script names the output from `pyproject.toml`, so it produced `RevoScan-Linux-Launcher-0.1.3-x86_64.AppImage`, the same name as the published 0.1.3 release with different contents. The local test build was renamed `RevoScan-Linux-Launcher-0.1.3+nvidia-x86_64.AppImage` (411,830,776 bytes; SHA-256 `8322214956b00fdc57dc02242d44724f5d7accc01685653448312f61ffb699e3`). The version number is left for the maintainer to set at release.
 
+### Hybrid laptop report (0.2.3-rc1, issue #3, 2026-12-09)
+
+A second NVIDIA machine, reported by a tester and not reproduced by the maintainer: Intel UHD `8086:9a60` + GeForce RTX 3060 Laptop `10de:2520`, Ubuntu 26.04.1, driver 595.112.07, POP 4 over USB, 0.2.3-rc1 AppImage started without `VK_DRIVER_FILES`, `__NV_PRIME_RENDER_OFFLOAD` or `__GLX_VENDOR_LIBRARY_NAME`.
+
+- Mapped to AMD Radeon RX 7700 XT: Revo Scan's log shows `EnumerateVulkanDevices ret=0, count=1`, the AMD name at index 0, `fusion_useGpuTsdf=1 laserGpuMode=1 gpuTsdfBackendOk=1`, `Foregroundsegmentation init success`, a successful fusion (968,288 points) and a completed meshing pass. The exported binary STL holds 3,017,034 triangles. `nvidia-smi` lists `RevoScan6.exe` on the RTX 3060 (type C+G, about 1 GB). No `VK_ERROR` or device-lost lines.
+- Unmapped: Revo Scan sees only the Intel UHD and uses CPU acceleration.
+- The report does not name the scan mode or preset, so it does not extend the tested scan modes beyond what the log lines above show. "Foregroundsegmentation init success" is an initialisation line, not evidence that AI segmentation was used in a scan.
+
 ## Known issues
 
 - **Slow live-preview start (Dark preset, GPU mode):** at scan start the live preview can take several seconds to initialise (`frontend is not initialized`), and a scan stopped during that window captures nothing. Waiting or restarting the scan works. The unmapped CPU-only sessions on this host used only the default object preset, so it is not yet known whether this is specific to the GPU path or to the Dark preset. With the default preset in GPU mode the error appeared once at scan start, with no effect.

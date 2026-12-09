@@ -46,7 +46,7 @@ With the box unticked nothing is changed, and the bridge file the launcher puts 
 
 Open section 3, tick **Report GPU as**, choose a card from the list (all are AMD, the only kind Revo Scan accepts), press **Test** to see what Revo Scan will be told, then launch.
 
-It has been seen working with AMD and Intel graphics, and by a contributor with NVIDIA. On a laptop with two GPUs, pick the one you want Revo Scan to use under *Your GPU*; while the box is ticked Revo Scan is shown only that one. On a slow integrated GPU, Revo Scan's CPU mode can still be the faster choice.
+It has been seen working with AMD and Intel graphics, and by contributors with NVIDIA. On a laptop with two GPUs, pick the one you want Revo Scan to use under *Your GPU*; while the box is ticked Revo Scan is shown only that one. A tester confirmed this on one Intel + NVIDIA laptop. On a slow integrated GPU, Revo Scan's CPU mode can still be the faster choice.
 
 Reporting a different card changes only what Revo Scan is told about your GPU. It does not add memory, speed or features, and it can cause instability. With the box unticked, Revo Scan is shown your real GPU.
 
@@ -77,9 +77,9 @@ The launcher, its AppImage and this repository contain **no Revopoint software**
 
 ## Status
 
-Latest release: **0.2.2** (preview) — `RevoScan-Linux-Launcher-0.2.2-x86_64.AppImage`. Its size and SHA-256 are in `SHA256SUMS` on the [release page](https://github.com/Pivion/revoscan-linux-launcher/releases).
+Latest release: **0.2.3** (preview) — `RevoScan-Linux-Launcher-0.2.3-x86_64.AppImage`. Its size and SHA-256 are in `SHA256SUMS` on the [release page](https://github.com/Pivion/revoscan-linux-launcher/releases).
 
-Built on Ubuntu 22.04 (glibc 2.35) with Wine 11.0 Staging, the Vulkan mapping layer and the USB capture bridge; contains no Revopoint software. Passed the public-payload audit, a containerised GUI smoke test, and `--check-wine` / `--vulkan-check` on a Fedora host. Scanning has been done on three machines: a Fedora desktop with AMD graphics (laser-mode scans over Wi-Fi through fusion and meshing on 0.1.3, scans over USB on 0.2.0), a Fedora laptop with Intel graphics, and a contributor's NVIDIA system. Most distros are still untested — see [PROGRESS.md](PROGRESS.md) and [docs/cross-distro-matrix.md](docs/cross-distro-matrix.md).
+Built on Ubuntu 22.04 (glibc 2.35) with Wine 11.0 Staging, the Vulkan mapping layer and the USB capture bridge; contains no Revopoint software. Passed the public-payload audit, a containerised GUI smoke test, and `--check-wine` / `--vulkan-check` on a Fedora host. Scanning has been done on four machines: a Fedora desktop with AMD graphics (laser-mode scans over Wi-Fi through fusion and meshing on 0.1.3, scans over USB on 0.2.0), a Fedora laptop with Intel graphics, a contributor's NVIDIA desktop, and a tester's Intel + NVIDIA laptop on Ubuntu 26.04 (0.2.3-rc1, scan through STL export over USB). Most distros are still untested — see [PROGRESS.md](PROGRESS.md) and [docs/cross-distro-matrix.md](docs/cross-distro-matrix.md).
 
 [CHANGELOG.md](CHANGELOG.md) lists what changed in each release.
 

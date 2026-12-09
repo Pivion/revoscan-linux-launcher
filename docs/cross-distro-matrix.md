@@ -13,6 +13,7 @@ No distro family is yet marked fully supported. Pin concrete image tags and reco
 | openSUSE | pinned Leap image + Xvfb | not run | not run | not run | untested |
 | Arch Linux | pinned image + Xvfb | not run | not run | not run | untested |
 | CachyOS (Arch-based) | contributor's KDE Wayland desktop, GeForce RTX 3090; AppImage built from the NVIDIA branch | reported working | reported working | contributor report: NVIDIA mapped to AMD, marker-based laser scans through fusion and meshing (`docs/nvidia-investigation.md`); export not tested | contributor report, one machine |
+| Ubuntu (hybrid laptop) | tester's Ubuntu 26.04.1 GNOME laptop, Intel UHD + GeForce RTX 3060 Laptop (driver 595.112.07); 0.2.3-rc1 AppImage | reported working | reported working | tester report (issue #3): NVIDIA card mapped to AMD RX 7700 XT without PRIME offload variables; scan over USB (POP 4), fusion, meshing and STL export completed | tester report, one machine |
 
 The AppImage was built on Ubuntu 22.04 to lower the glibc baseline. A preview binary launching on one distro does not establish compatibility across all target families; AppImage guidance calls for target-specific builds and tests.
 

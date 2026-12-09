@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.3 — 2026-12-09
+
+The same launcher and Vulkan layer code as 0.2.3-rc1, released after a tester confirmed the two-GPU fix.
+
+- Laptops with two GPUs (issue #3): confirmed by the reporter with 0.2.3-rc1 on an Intel UHD + GeForce RTX 3060 laptop (Ubuntu 26.04, POP 4 over USB). With the NVIDIA card reported as an AMD Radeon RX 7700 XT, Revo Scan saw one Vulkan device, offered GPU acceleration, and a scan, fusion, meshing and STL export completed on the NVIDIA card. The PRIME offload variables were not needed. One laptop; other hybrid combinations are untested.
+- **Revo Scan size**: the reporter found 100% right on a 1920x1080 screen at 100% desktop scaling (200% far too large there). Not yet tried on a HiDPI screen from the launcher.
+
+Docs
+
+- The README shows a screenshot of the launcher window.
+
 ## 0.2.3-rc1 — 2026-12-08 (pre-release for testing)
 
 Vulkan layer
