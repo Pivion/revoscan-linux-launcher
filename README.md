@@ -4,6 +4,8 @@ An unofficial launcher that runs Revopoint's Windows **Revo Scan 6** on Linux. W
 
 Not affiliated with, endorsed by, or supported by Revopoint.
 
+![The launcher window: the Launch Revo Scan button, then sections for updating, connecting the scanner, GPU options, and display size](docs/screenshots/launcher.png)
+
 ## What it does for you
 
 - Installs and starts Revo Scan from one window — Wine included.
